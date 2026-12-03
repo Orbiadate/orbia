@@ -19,12 +19,11 @@ export interface LocalMock {
   tipo: string;
   numeroLocal: string;
   lugarId: string;
-  categoria: "Belleza" | "Comida" | "Salud" | "Servicios";
+  categoria: "Barbería" | "Belleza" | "Comida" | "Salud" | "Servicios";
   estado?: string;
   badge?: string;
   servicios?: ServicioMock[];
   barberos?: BarberoMock[];
-  fotoTexto?: string;
 }
 
 export interface PlanoCasillaMock {
@@ -37,8 +36,8 @@ export interface LugarMock {
   id: string;
   nombre: string;
   subtitulo: string;
-  planoTitulo: string;
-  planoCasillas: PlanoCasillaMock[];
+  planoTitulo?: string;
+  planoCasillas?: PlanoCasillaMock[];
   localesIds: string[];
 }
 
@@ -46,19 +45,20 @@ export const lugaresMock: LugarMock[] = [
   {
     id: "plaza-central",
     nombre: "Plaza Central",
-    subtitulo: "Cada local tiene su propio espacio",
-    planoTitulo: "PLANO · PLANTA BAJA",
+    subtitulo: "Centro comercial y servicios",
     localesIds: ["local-12", "local-14", "local-09", "local-10"],
-    planoCasillas: [
-      { numero: "12", activo: true, localId: "local-12" },
-      { numero: "13" },
-      { numero: "14", localId: "local-14" },
-      { numero: "15" },
-      { numero: "08" },
-      { numero: "09", localId: "local-09" },
-      { numero: "10", localId: "local-10" },
-      { numero: "11" },
-    ],
+  },
+  {
+    id: "plaza-norte",
+    nombre: "Plaza Norte",
+    subtitulo: "Zona ejecutiva y bienestar",
+    localesIds: ["local-21", "local-22", "local-23"],
+  },
+  {
+    id: "galeria-sur",
+    nombre: "Galería Sur",
+    subtitulo: "Gastronomía, estilo y taller",
+    localesIds: ["local-31", "local-32", "local-33"],
   },
 ];
 
@@ -69,21 +69,11 @@ export const localesMock: LocalMock[] = [
     tipo: "Barbería",
     numeroLocal: "12",
     lugarId: "plaza-central",
-    categoria: "Belleza",
+    categoria: "Barbería",
     estado: "Abierto hoy",
-    badge: "Citas hoy",
-    fotoTexto: "Foto del local",
     servicios: [
       { id: "s1", nombre: "Corte clásico", duracion: "30 min", duracionMinutos: 30, precio: 150 },
       { id: "s2", nombre: "Corte + barba", duracion: "45 min", duracionMinutos: 45, precio: 220 },
-      { id: "s3", nombre: "Afeitado con toalla caliente", duracion: "30 min", duracionMinutos: 30, precio: 120 },
-      { id: "s4", nombre: "Corte infantil", duracion: "25 min", duracionMinutos: 25, precio: 110 },
-    ],
-    barberos: [
-      { id: "b0", nombre: "Cualquiera", inicial: "★", esEspecial: true },
-      { id: "b1", nombre: "Memo", inicial: "M" },
-      { id: "b2", nombre: "Rafa", inicial: "R" },
-      { id: "b3", nombre: "Nico", inicial: "N" },
     ],
   },
   {
@@ -122,7 +112,84 @@ export const localesMock: LocalMock[] = [
     estado: "Abierto hoy",
     servicios: [
       { id: "cs1", nombre: "Limpieza dental", duracion: "40 min", duracionMinutos: 40, precio: 350 },
-      { id: "cs2", nombre: "Valoración general", duracion: "30 min", duracionMinutos: 30, precio: 200 },
+    ],
+  },
+  {
+    id: "local-21",
+    nombre: "Barbería Norte",
+    tipo: "Barbería",
+    numeroLocal: "21",
+    lugarId: "plaza-norte",
+    categoria: "Barbería",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "bn1", nombre: "Corte degradado", duracion: "35 min", duracionMinutos: 35, precio: 170 },
+      { id: "bn2", nombre: "Perfilado de barba", duracion: "25 min", duracionMinutos: 25, precio: 130 },
+    ],
+  },
+  {
+    id: "local-22",
+    nombre: "Bistro Norte",
+    tipo: "Comida",
+    numeroLocal: "22",
+    lugarId: "plaza-norte",
+    categoria: "Comida",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "bi1", nombre: "Mesa ejecutiva", duracion: "60 min", duracionMinutos: 60, precio: 0 },
+      { id: "bi2", nombre: "Brunch para 2", duracion: "60 min", duracionMinutos: 60, precio: 0 },
+    ],
+  },
+  {
+    id: "local-23",
+    nombre: "Spa Aura",
+    tipo: "Belleza",
+    numeroLocal: "23",
+    lugarId: "plaza-norte",
+    categoria: "Belleza",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "sa1", nombre: "Masaje relajante", duracion: "50 min", duracionMinutos: 50, precio: 420 },
+      { id: "sa2", nombre: "Limpieza facial", duracion: "40 min", duracionMinutos: 40, precio: 300 },
+    ],
+  },
+  {
+    id: "local-31",
+    nombre: "Estética Gala",
+    tipo: "Belleza",
+    numeroLocal: "31",
+    lugarId: "galeria-sur",
+    categoria: "Belleza",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "eg1", nombre: "Tinte y mechas", duracion: "90 min", duracionMinutos: 90, precio: 650 },
+      { id: "eg2", nombre: "Peinado social", duracion: "45 min", duracionMinutos: 45, precio: 280 },
+    ],
+  },
+  {
+    id: "local-32",
+    nombre: "Trattoria Sur",
+    tipo: "Comida",
+    numeroLocal: "32",
+    lugarId: "galeria-sur",
+    categoria: "Comida",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "ts1", nombre: "Cena romántica", duracion: "90 min", duracionMinutos: 90, precio: 0 },
+      { id: "ts2", nombre: "Mesa familiar", duracion: "90 min", duracionMinutos: 90, precio: 0 },
+    ],
+  },
+  {
+    id: "local-33",
+    nombre: "Taller Express",
+    tipo: "Servicios",
+    numeroLocal: "33",
+    lugarId: "galeria-sur",
+    categoria: "Servicios",
+    estado: "Abierto hoy",
+    servicios: [
+      { id: "te1", nombre: "Cambio de aceite", duracion: "40 min", duracionMinutos: 40, precio: 450 },
+      { id: "te2", nombre: "Revisión general", duracion: "60 min", duracionMinutos: 60, precio: 350 },
     ],
   },
 ];

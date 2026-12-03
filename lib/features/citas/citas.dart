@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/temas.dart';
+import '../lugar/lugar_controller.dart';
 import 'citas_controller.dart';
+import 'widgets/agendar_panel_widget.dart';
 import 'widgets/cita_card_widget.dart';
 
 /// Pantalla de Citas del usuario autenticado
@@ -15,6 +17,7 @@ class _CitasViewState extends State<CitasView> {
   @override
   void initState() {
     super.initState();
+    lugarController.cargarLugares();
     citasController.cargarCitas();
   }
 
@@ -23,39 +26,22 @@ class _CitasViewState extends State<CitasView> {
     final tema = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Citas'),
-      ),
+      appBar: AppBar(title: const Text('Citas')),
       body: AnimatedBuilder(
-        animation: citasController,
+        animation: Listenable.merge([citasController, lugarController]),
         builder: (context, _) {
-          if (citasController.cargando && citasController.citas.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
           final citas = citasController.citas;
 
           return ListView(
             padding: const EdgeInsets.all(AppTemas.espaciadoMd),
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppTemas.espaciadoMd),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Gestión de Citas', style: tema.textTheme.titleMedium),
-                      const SizedBox(height: AppTemas.espaciadoSm),
-                      Text(
-                        'Aquí podrás consultar tus citas agendadas, modificarlas o cancelarlas.',
-                        style: tema.textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              const AgendarPanelWidget(),
               const SizedBox(height: AppTemas.espaciadoMd),
-              if (citas.isEmpty)
+              Text('Mis Citas', style: tema.textTheme.titleMedium),
+              const SizedBox(height: AppTemas.espaciadoSm),
+              if (citasController.cargando && citas.isEmpty)
+                const Center(child: CircularProgressIndicator())
+              else if (citas.isEmpty)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(AppTemas.espaciadoLg),

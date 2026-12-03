@@ -40,6 +40,7 @@ export function filtrarDisponibilidad(
 ): Horario[] {
   return horarios.filter((h) => {
     if (!h.disponible) return false;
+    if (solicitud.lugarId && h.lugarId && h.lugarId !== solicitud.lugarId) return false;
     if (estaHorarioOcupado(h, citasActuales)) return false;
 
     const negocio = negocios.find((n) => n.id === h.negocioId);

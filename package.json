@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "ts-node index.ts",
     "build": "tsc",
-    "test": "node --test test/citas.test.ts"
+    "test": "node -r ts-node/register --test test/citas.test.ts test/catalogo.test.ts"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -50,6 +50,7 @@ export interface SolicitudUsuario {
   readonly servicio: string;
   readonly fechaPreferida: string;
   readonly horaPreferida: string;
+  readonly lugarId?: string;
   readonly negocioPreferido?: string;
 }
 
@@ -61,6 +62,7 @@ export interface SolicitudEstructurada {
   readonly franjaFecha: FranjaFecha;
   readonly fechaPreferida: string;
   readonly horaPreferida: string;
+  readonly lugarId?: string;
   readonly servicioId?: string;
   readonly servicioNombre?: string;
   readonly negocioId?: string;

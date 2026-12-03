@@ -9,11 +9,24 @@ import {
   migrarYLimpiarCitas,
 } from "../../tools/acciones";
 import { estaHorarioOcupado } from "../../tools/disponibilidad";
-import { horariosMock } from "../../../data/negocios.mock";
+import { horariosMock, negociosMock } from "../../../data/negocios.mock";
+import { obtenerLocalPorId, obtenerLugarPorId } from "../../../data/lugares.mock";
 
 export const citasRouter = Router();
 
 let estadoCitas: Cita[] = [];
+
+function enriquecerCita(cita: Cita) {
+  const lugar = obtenerLugarPorId(cita.lugarId);
+  const local = obtenerLocalPorId(cita.localId) || negociosMock.find((n) => n.id === cita.negocioId);
+  const servicio = local?.servicios?.find((s) => s.id === cita.servicioId);
+  return {
+    ...cita,
+    lugarNombre: lugar?.nombre ?? cita.lugarId,
+    localNombre: local?.nombre ?? cita.localId,
+    servicioNombre: servicio?.nombre ?? cita.servicioId,
+  };
+}
 
 export function obtenerEstadoCitas(): Cita[] {
   return estadoCitas;
@@ -28,7 +41,7 @@ citasRouter.get("/", async (req: Request, res: Response) => {
   if (!usuario) {
     return res.status(401).json({ ok: false, error: "No autenticado" });
   }
-  const citas = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  const citas = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true }).map(enriquecerCita);
   return res.json({ ok: true, citas });
 });
 
@@ -54,8 +67,8 @@ citasRouter.post("/", async (req: Request, res: Response) => {
     lugarId,
     localId,
   });
-  const creada = estadoCitas[estadoCitas.length - 1];
-  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  const creada = enriquecerCita(estadoCitas[estadoCitas.length - 1]);
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true }).map(enriquecerCita);
   return res.status(201).json({ ok: true, cita: creada, citas: citasUsuario });
 });
 
@@ -71,7 +84,7 @@ citasRouter.post("/:id/cancelar", async (req: Request, res: Response) => {
   }
 
   estadoCitas = cancelarCita(estadoCitas, citaId, usuario.id);
-  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true }).map(enriquecerCita);
   return res.json({ ok: true, mensaje: "Cita cancelada", citas: citasUsuario });
 });
 
@@ -99,6 +112,6 @@ citasRouter.post("/:id/modificar", async (req: Request, res: Response) => {
   }
 
   estadoCitas = modificarCita(estadoCitas, citaId, targetHorario, usuario.id);
-  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true }).map(enriquecerCita);
   return res.json({ ok: true, mensaje: "Cita modificada", citas: citasUsuario });
 });

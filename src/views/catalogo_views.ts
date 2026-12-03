@@ -39,7 +39,7 @@ export function renderPantallaServicios(lugar: LugarMock): string {
 }
 
 export function renderPantallaLugar(lugar: LugarMock, locales: LocalMock[]): string {
-  const planoCeldasHtml = lugar.planoCasillas
+  const planoCeldasHtml = (lugar.planoCasillas || [])
     .map((c) => {
       if (c.activo) {
         return `<div style="border-radius:8px;background:linear-gradient(135deg,#6366f1,#a855f7);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${c.numero}</div>`;

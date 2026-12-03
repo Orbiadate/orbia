@@ -14,7 +14,9 @@ class CitaCardWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final id = cita['id']?.toString() ?? '';
+    final lugar = cita['lugarNombre']?.toString() ?? cita['lugarId']?.toString() ?? '';
+    final local = cita['localNombre']?.toString() ?? cita['localId']?.toString() ?? '';
+    final servicio = cita['servicioNombre']?.toString() ?? cita['servicioId']?.toString() ?? '';
     final fecha = cita['fecha']?.toString() ?? '';
     final hora = cita['hora']?.toString() ?? '';
     final estado = cita['estado']?.toString() ?? 'confirmada';
@@ -44,8 +46,9 @@ class CitaCardWidget extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Cita #$id', style: tema.textTheme.titleMedium),
+                  Text(servicio, style: tema.textTheme.titleMedium),
                   const SizedBox(height: 2),
+                  Text('$lugar · $local', style: tema.textTheme.bodyMedium),
                   Text('$fecha a las $hora hrs', style: tema.textTheme.bodyMedium),
                   Text(
                     'Estado: $estado',
@@ -69,4 +72,3 @@ class CitaCardWidget extends StatelessWidget {
     );
   }
 }
-

@@ -39,23 +39,30 @@ class ApiCliente {
 
   // Endpoints específicos de Tools
   static Future<Map<String, dynamic>> consultarDisponibilidad({
+    String? lugarId,
     String? negocioId,
     String? servicio,
     String? franjaHora,
     String? franjaFecha,
   }) async {
     final query = <String, String>{};
-    if (negocioId != null) query['negocioId'] = negocioId;
-    if (servicio != null) query['servicio'] = servicio;
+    if (lugarId != null && lugarId.isNotEmpty) query['lugarId'] = lugarId;
+    if (negocioId != null && negocioId.isNotEmpty) query['negocioId'] = negocioId;
+    if (servicio != null && servicio.isNotEmpty) query['servicio'] = servicio;
     if (franjaHora != null) query['franjaHora'] = franjaHora;
     if (franjaFecha != null) query['franjaFecha'] = franjaFecha;
     return get('/tools/disponibilidad', query);
   }
 
-  static Future<Map<String, dynamic>> parsearMensajeIA(String mensaje, [String? usuario]) async {
+  static Future<Map<String, dynamic>> parsearMensajeIA(
+    String mensaje, {
+    String? usuario,
+    String? lugarId,
+  }) async {
     return post('/tools/parse', {
       'mensaje': mensaje,
       'nombreUsuario': usuario ?? 'cliente',
+      if (lugarId != null && lugarId.isNotEmpty) 'lugarId': lugarId,
     });
   }
 }
