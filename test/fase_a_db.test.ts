@@ -112,7 +112,7 @@ test("Fase A HTTP + SQLite: registro, correo duplicado, contraseña incorrecta, 
   const resCrearA = await fetch(`${baseUrl}/api/citas`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${dataRegA.token}` },
-    body: JSON.stringify({ userId: "usr-falso", horario: horariosMock[0] }),
+    body: JSON.stringify({ userId: "usr-falso", horario: horariosMock[2] }),
   });
   const dataCrearA = (await resCrearA.json()) as { cita: { userId: string } };
   assert.equal(resCrearA.status, 201);

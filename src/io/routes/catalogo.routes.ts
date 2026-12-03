@@ -1,44 +1,59 @@
 import { Router, Request, Response } from "express";
 import {
-  lugaresMock,
-  localesMock,
-  obtenerLugarPorId,
-  obtenerLocalPorId,
-} from "../../../data/lugares.mock";
+  listarLugaresDb,
+  buscarLugarDb,
+  listarLocalesDb,
+  buscarLocalDb,
+  listarServiciosDb,
+  buscarServicioEnLocalDb,
+} from "../catalogo_repositorio";
+import { listarCitasLocalFecha } from "../citas_repositorio";
 import {
-  filtrarLocalesPorLugar,
   filtrarLocalesPorLugarYCategoria,
   obtenerCategoriasDeLugar,
 } from "../../tools/catalogo";
+import { calcularHorariosLibres } from "../../tools/horarios_puros";
 
 export const catalogoRouter = Router();
 
+function obtenerAhoraLocal(): { fecha: string; hora: string } {
+  const ahora = new Date();
+  const y = ahora.getFullYear();
+  const m = String(ahora.getMonth() + 1).padStart(2, "0");
+  const d = String(ahora.getDate()).padStart(2, "0");
+  const hh = String(ahora.getHours()).padStart(2, "0");
+  const mm = String(ahora.getMinutes()).padStart(2, "0");
+  return { fecha: `${y}-${m}-${d}`, hora: `${hh}:${mm}` };
+}
+
 catalogoRouter.get("/lugares", (_req: Request, res: Response) => {
-  res.json({ ok: true, lugares: lugaresMock });
+  res.json({ ok: true, lugares: listarLugaresDb() });
 });
 
 catalogoRouter.get("/lugares/:id", (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const lugar = obtenerLugarPorId(id);
+  const lugar = buscarLugarDb(id);
   if (!lugar) return res.status(404).json({ ok: false, error: "Lugar no encontrado" });
+  const localesDb = listarLocalesDb();
   const categoria = typeof req.query.categoria === "string" ? req.query.categoria : undefined;
-  const categorias = obtenerCategoriasDeLugar(localesMock, id);
-  const locales = filtrarLocalesPorLugarYCategoria(localesMock, id, categoria);
+  const categorias = obtenerCategoriasDeLugar(localesDb, id);
+  const locales = filtrarLocalesPorLugarYCategoria(localesDb, id, categoria);
   return res.json({ ok: true, lugar, categorias, locales });
 });
 
 catalogoRouter.get("/locales", (req: Request, res: Response) => {
   const lugarId = typeof req.query.lugarId === "string" ? req.query.lugarId : undefined;
   const categoria = typeof req.query.categoria === "string" ? req.query.categoria : undefined;
+  const localesDb = listarLocalesDb();
   const locales = lugarId
-    ? filtrarLocalesPorLugarYCategoria(localesMock, lugarId, categoria)
-    : localesMock;
+    ? filtrarLocalesPorLugarYCategoria(localesDb, lugarId, categoria)
+    : localesDb;
   res.json({ ok: true, locales });
 });
 
 catalogoRouter.get("/locales/:id", (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const local = obtenerLocalPorId(id);
+  const local = buscarLocalDb(id);
   if (!local) return res.status(404).json({ ok: false, error: "Local no encontrado" });
   return res.json({ ok: true, local });
 });
@@ -48,29 +63,37 @@ catalogoRouter.get("/servicios", (req: Request, res: Response) => {
   const lugarId = typeof req.query.lugarId === "string" ? req.query.lugarId : undefined;
   const categoria = typeof req.query.categoria === "string" ? req.query.categoria : undefined;
 
-  let localesBase = lugarId
-    ? filtrarLocalesPorLugarYCategoria(localesMock, lugarId, categoria)
-    : localesMock;
-
-  if (localId) {
-    localesBase = localesBase.filter((l) => l.id === localId);
+  let servicios = listarServiciosDb();
+  if (lugarId) servicios = servicios.filter((s) => s.lugarId === lugarId);
+  if (localId) servicios = servicios.filter((s) => s.localId === localId);
+  if (categoria && categoria.toLowerCase() !== "todas") {
+    servicios = servicios.filter((s) => s.categoria.toLowerCase() === categoria.toLowerCase());
   }
-
-  const servicios = localesBase.flatMap((loc) => {
-    const lugar = obtenerLugarPorId(loc.lugarId);
-    return (loc.servicios || []).map((s) => ({
-      ...s,
-      lugarId: loc.lugarId,
-      lugarNombre: lugar?.nombre ?? loc.lugarId,
-      localId: loc.id,
-      localNombre: loc.nombre,
-      negocioId: loc.id,
-      negocioNombre: loc.nombre,
-      categoria: loc.categoria,
-    }));
-  });
-
   return res.json({ ok: true, servicios });
 });
 
-export { filtrarLocalesPorLugar };
+catalogoRouter.get("/disponibilidad", (req: Request, res: Response) => {
+  const localId = String(req.query.localId || "");
+  const servicioId = String(req.query.servicioId || "");
+  const fecha = String(req.query.fecha || "");
+  if (!localId || !servicioId || !fecha) {
+    return res.status(400).json({ ok: false, error: "Se requieren localId, servicioId y fecha" });
+  }
+  const local = buscarLocalDb(localId);
+  const servicio = buscarServicioEnLocalDb(servicioId, localId);
+  if (!local || !servicio) {
+    return res.status(404).json({ ok: false, error: "Local o servicio no encontrado" });
+  }
+  const ahora = obtenerAhoraLocal();
+  const citas = listarCitasLocalFecha(localId, fecha);
+  const horarios = calcularHorariosLibres({
+    fecha,
+    horaApertura: local.horaApertura,
+    horaCierre: local.horaCierre,
+    duracionMinutos: servicio.duracionMinutos,
+    citasLocalFecha: citas,
+    ahoraFecha: ahora.fecha,
+    ahoraHora: ahora.hora,
+  });
+  return res.json({ ok: true, localId, servicioId, fecha, duracionMinutos: servicio.duracionMinutos, horarios });
+});

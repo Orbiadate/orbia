@@ -130,8 +130,8 @@ test("HTTP: cuenta nueva sin citas, aislamiento entre A y B, y bloqueo de horari
   assert.equal(resInicialB.status, 200);
   assert.equal(dataInicialB.citas.length, 0);
 
-  // Usuario A reserva el primer horario disponible de n1 (2026-09-11 10:00)
-  const slotA = horariosMock[0];
+  // Usuario A reserva el primer horario futuro disponible de local-12 (2026-12-10 10:00)
+  const slotA = horariosMock[2];
   const resReservaA = await fetch(`${baseUrl}/api/citas`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },

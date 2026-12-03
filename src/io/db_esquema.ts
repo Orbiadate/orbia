@@ -1,8 +1,23 @@
 import type { ISqliteDatabase } from "./db";
 import { lugaresMock, localesMock } from "../../data/lugares.mock";
 
+const HORARIOS_POR_LOCAL: Record<string, { apertura: string; cierre: string }> = {
+  "local-12": { apertura: "09:00", cierre: "20:00" },
+  "local-14": { apertura: "10:00", cierre: "19:00" },
+  "local-09": { apertura: "08:00", cierre: "22:00" },
+  "local-10": { apertura: "09:00", cierre: "18:00" },
+  "local-21": { apertura: "09:00", cierre: "20:00" },
+  "local-22": { apertura: "08:00", cierre: "21:00" },
+  "local-23": { apertura: "10:00", cierre: "20:00" },
+  "local-31": { apertura: "10:00", cierre: "19:00" },
+  "local-32": { apertura: "13:00", cierre: "23:00" },
+  "local-33": { apertura: "08:00", cierre: "18:00" },
+  n1: { apertura: "09:00", cierre: "20:00" },
+};
+
 /**
  * Inicializa las 5 tablas requeridas con llaves foráneas y siembra el catálogo base.
+ * Ejecutarlo múltiples veces no duplica datos (INSERT OR IGNORE).
  * Nunca inserta citas de ejemplo: toda cuenta nueva inicia sin citas.
  */
 export function inicializarEsquema(db: ISqliteDatabase): void {
@@ -31,7 +46,9 @@ export function inicializarEsquema(db: ISqliteDatabase): void {
       tipo TEXT NOT NULL,
       numeroLocal TEXT NOT NULL,
       categoria TEXT NOT NULL,
-      estado TEXT NOT NULL DEFAULT 'Abierto hoy'
+      estado TEXT NOT NULL DEFAULT 'Abierto hoy',
+      horaApertura TEXT NOT NULL DEFAULT '09:00',
+      horaCierre TEXT NOT NULL DEFAULT '20:00'
     );
 
     CREATE TABLE IF NOT EXISTS servicios (
@@ -75,12 +92,14 @@ function sembrarCatalogoBase(db: ISqliteDatabase): void {
   }
 
   const insLocal = db.prepare(
-    `INSERT OR IGNORE INTO locales (id, lugarId, nombre, tipo, numeroLocal, categoria, estado) VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO locales (id, lugarId, nombre, tipo, numeroLocal, categoria, estado, horaApertura, horaCierre)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   for (const loc of localesMock) {
-    insLocal.run(loc.id, loc.lugarId, loc.nombre, loc.tipo, loc.numeroLocal, loc.categoria, loc.estado || "Abierto hoy");
+    const h = HORARIOS_POR_LOCAL[loc.id] ?? { apertura: "09:00", cierre: "20:00" };
+    insLocal.run(loc.id, loc.lugarId, loc.nombre, loc.tipo, loc.numeroLocal, loc.categoria, loc.estado || "Abierto hoy", h.apertura, h.cierre);
   }
-  insLocal.run("n1", "plaza-central", "Salón Bella Vista", "Belleza", "01", "Belleza", "Abierto hoy");
+  insLocal.run("n1", "plaza-central", "Salón Bella Vista", "Belleza", "01", "Belleza", "Abierto hoy", "09:00", "20:00");
 
   const insServ = db.prepare(
     `INSERT OR IGNORE INTO servicios (id, localId, nombre, duracion, duracionMinutos, precio) VALUES (?, ?, ?, ?, ?, ?)`
