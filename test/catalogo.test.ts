@@ -14,11 +14,13 @@ import {
 } from "../src/tools/catalogo";
 import { filtrarDisponibilidad } from "../src/tools/disponibilidad";
 
-const tempUsuariosPath = path.join(os.tmpdir(), `orbia-cat-usuarios-${Date.now()}.json`);
-process.env.USUARIOS_JSON_PATH = tempUsuariosPath;
+const tempDbPath = path.join(os.tmpdir(), `orbia-cat-${Date.now()}.db`);
+process.env.ORBIA_DB_PATH = tempDbPath;
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { app } = require("../src/io/server") as typeof import("../src/io/server");
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { db } = require("../src/io/db") as typeof import("../src/io/db");
 
 let server: Server;
 let baseUrl = "";
@@ -40,8 +42,10 @@ after(async () => {
   if (server) {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-  if (fs.existsSync(tempUsuariosPath)) {
-    fs.unlinkSync(tempUsuariosPath);
+  db.close();
+  for (const ext of ["", "-wal", "-shm"]) {
+    const f = `${tempDbPath}${ext}`;
+    if (fs.existsSync(f)) fs.unlinkSync(f);
   }
 });
 
