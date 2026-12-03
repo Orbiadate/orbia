@@ -20,16 +20,16 @@ class CitasController extends ChangeNotifier {
     if (res['ok'] == true && res['citas'] is List) {
       _citas = List<Map<String, dynamic>>.from(res['citas']);
     } else {
-      _citas = [
-        {
-          'id': 'cita-1',
-          'usuario': 'carlos',
-          'fecha': '2026-11-15',
-          'hora': '10:00',
-          'estado': 'confirmada',
-        }
-      ];
+      _citas = [];
     }
+    _cargando = false;
+    notifyListeners();
+  }
+
+  void limpiarEstado() {
+    _citas = [];
+    _horarioSugerido = null;
+    _mensajeAsistente = null;
     _cargando = false;
     notifyListeners();
   }
@@ -111,4 +111,6 @@ class CitasController extends ChangeNotifier {
     await cargarCitas();
   }
 }
+
+final citasController = CitasController();
 

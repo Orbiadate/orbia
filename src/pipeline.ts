@@ -36,7 +36,7 @@ export async function procesarSolicitud(
   citasActuales: Cita[]
 ): Promise<{ resultado: ResultadoAgente; citas: Cita[] }> {
   const estructurada = await parsearSolicitudConLLM(solicitud);
-  const opciones = filtrarDisponibilidad(horarios, negocios, estructurada);
+  const opciones = filtrarDisponibilidad(horarios, negocios, estructurada, citasActuales);
   const mejorOpcion = elegirMejorHorario(opciones);
 
   if (!mejorOpcion) {
@@ -112,7 +112,7 @@ export function modificarCitaAgente(
   }
 
   const estructurada = parsearSolicitud(nuevaSolicitud);
-  const opciones = filtrarDisponibilidad(horarios, negocios, estructurada);
+  const opciones = filtrarDisponibilidad(horarios, negocios, estructurada, citasActuales);
   const nuevoHorario = elegirMejorHorario(opciones);
 
   if (!nuevoHorario) {
@@ -206,4 +206,4 @@ export function generarRecordatoriosAgente(
     recordatorios,
   };
 }
-
+

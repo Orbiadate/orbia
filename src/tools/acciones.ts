@@ -4,30 +4,54 @@ export function generarIdPuro(citasActuales: readonly Cita[]): string {
   return `cita-${citasActuales.length + 1}`;
 }
 
+export interface OpcionesReserva {
+  readonly userId?: string;
+  readonly lugarId?: string;
+  readonly localId?: string;
+  readonly fechaCreacion?: string;
+}
+
 export function reservarCita(
   citasActuales: readonly Cita[],
   usuario: string,
-  horario: Horario
+  horario: Horario,
+  opciones?: OpcionesReserva
 ): Cita[] {
   const nuevaCita: Cita = {
     id: generarIdPuro(citasActuales),
+    userId: opciones?.userId ?? usuario,
     usuario,
+    lugarId: opciones?.lugarId ?? horario.lugarId ?? "plaza-central",
+    localId: opciones?.localId ?? horario.localId ?? horario.negocioId,
     negocioId: horario.negocioId,
     servicioId: horario.servicioId,
     fecha: horario.fecha,
     hora: horario.hora,
     duracionMinutos: 30,
     estado: "confirmada",
-    creadaEn: new Date().toISOString(),
+    creadaEn: opciones?.fechaCreacion ?? new Date().toISOString(),
   };
 
   return [...citasActuales, nuevaCita];
 }
 
-export function cancelarCita(citasActuales: readonly Cita[], citaId: string): Cita[] {
-  return citasActuales.map((c) =>
-    c.id === citaId ? { ...c, estado: "cancelada" } : c
-  );
+export function cancelarCita(
+  citasActuales: readonly Cita[],
+  citaId: string,
+  userId?: string
+): Cita[] {
+  return citasActuales.map((c) => {
+    if (c.id !== citaId) return c;
+    if (userId !== undefined && c.userId !== userId) return c;
+    return { ...c, estado: "cancelada" };
+  });
+}
+
+function ordenarCitasCronologico(citas: readonly Cita[]): Cita[] {
+  return [...citas].sort((a, b) => {
+    const compFecha = a.fecha.localeCompare(b.fecha);
+    return compFecha !== 0 ? compFecha : a.hora.localeCompare(b.hora);
+  });
 }
 
 export function consultarCitas(
@@ -43,30 +67,58 @@ export function consultarCitas(
     return true;
   });
 
-  return [...citasFiltradas].sort((a, b) => {
-    const compFecha = a.fecha.localeCompare(b.fecha);
-    if (compFecha !== 0) return compFecha;
-    return a.hora.localeCompare(b.hora);
+  return ordenarCitasCronologico(citasFiltradas);
+}
+
+export function consultarCitasPorUserId(
+  citas: readonly Cita[],
+  userId: string,
+  filtro?: { desde?: string; hasta?: string; incluirCanceladas?: boolean }
+): Cita[] {
+  const citasFiltradas = citas.filter((c) => {
+    if (c.userId !== userId) return false;
+    if (!filtro?.incluirCanceladas && c.estado === "cancelada") return false;
+    if (filtro?.desde && c.fecha < filtro.desde) return false;
+    if (filtro?.hasta && c.fecha > filtro.hasta) return false;
+    return true;
   });
+
+  return ordenarCitasCronologico(citasFiltradas);
 }
 
 export function modificarCita(
   citasActuales: readonly Cita[],
   citaId: string,
-  nuevoHorario: Horario
+  nuevoHorario: Horario,
+  userId?: string
 ): Cita[] {
-  return citasActuales.map((c) =>
-    c.id === citaId
-      ? {
-          ...c,
-          negocioId: nuevoHorario.negocioId,
-          servicioId: nuevoHorario.servicioId,
-          fecha: nuevoHorario.fecha,
-          hora: nuevoHorario.hora,
-          estado: "modificada",
-        }
-      : c
-  );
+  return citasActuales.map((c) => {
+    if (c.id !== citaId) return c;
+    if (userId !== undefined && c.userId !== userId) return c;
+    return {
+      ...c,
+      lugarId: nuevoHorario.lugarId ?? c.lugarId,
+      localId: nuevoHorario.localId ?? nuevoHorario.negocioId,
+      negocioId: nuevoHorario.negocioId,
+      servicioId: nuevoHorario.servicioId,
+      fecha: nuevoHorario.fecha,
+      hora: nuevoHorario.hora,
+      estado: "modificada",
+    };
+  });
+}
+
+/**
+ * Elimina citas legadas sin userId y normaliza lugarId/localId en las válidas.
+ */
+export function migrarYLimpiarCitas(citas: readonly Partial<Cita>[]): Cita[] {
+  return citas
+    .filter((c): c is Cita => typeof c.userId === "string" && c.userId.trim().length > 0)
+    .map((c) => ({
+      ...c,
+      lugarId: c.lugarId || "plaza-central",
+      localId: c.localId || c.negocioId,
+    }));
 }
 
 export function registrarDuracionServicio(

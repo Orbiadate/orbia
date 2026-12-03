@@ -2,79 +2,103 @@ import { Router, Request, Response } from "express";
 import type { Cita } from "../../types";
 import { resolverUsuarioActual } from "./auth.routes";
 import {
-  consultarCitas,
+  consultarCitasPorUserId,
   cancelarCita,
   modificarCita,
   reservarCita,
+  migrarYLimpiarCitas,
 } from "../../tools/acciones";
+import { estaHorarioOcupado } from "../../tools/disponibilidad";
 import { horariosMock } from "../../../data/negocios.mock";
 
 export const citasRouter = Router();
 
-let estadoCitas: Cita[] = [
-  {
-    id: "cita-1",
-    usuario: "carlos",
-    negocioId: "negocio-1",
-    servicioId: "corte-1",
-    fecha: "2026-11-15",
-    hora: "10:00",
-    duracionMinutos: 30,
-    estado: "confirmada",
-    creadaEn: new Date().toISOString(),
-  },
-];
+let estadoCitas: Cita[] = [];
 
 export function obtenerEstadoCitas(): Cita[] {
   return estadoCitas;
 }
 
-export function actualizarEstadoCitas(nuevas: Cita[]): void {
-  estadoCitas = nuevas;
+export function actualizarEstadoCitas(nuevas: readonly Partial<Cita>[]): void {
+  estadoCitas = migrarYLimpiarCitas(nuevas);
 }
 
 citasRouter.get("/", async (req: Request, res: Response) => {
   const usuario = await resolverUsuarioActual(req);
-  const nombreUsuario = usuario ? usuario.nombre : (req.query.usuario as string) || "carlos";
-  const citas = consultarCitas(estadoCitas, nombreUsuario, { incluirCanceladas: true });
-  res.json({ ok: true, citas });
+  if (!usuario) {
+    return res.status(401).json({ ok: false, error: "No autenticado" });
+  }
+  const citas = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  return res.json({ ok: true, citas });
 });
 
 citasRouter.post("/", async (req: Request, res: Response) => {
   const usuario = await resolverUsuarioActual(req);
-  const nombreUsuario = usuario ? usuario.nombre : (req.body?.usuario || "carlos");
-  const { horarioId, horario } = req.body || {};
-
-  let targetHorario = horario;
-  if (!targetHorario && horarioId) {
-    targetHorario = horariosMock.find((h) => h.id === horarioId);
+  if (!usuario) {
+    return res.status(401).json({ ok: false, error: "No autenticado" });
   }
+  const { horarioId, horario, lugarId, localId } = req.body || {};
+
+  const targetHorario =
+    horario || (horarioId ? horariosMock.find((h) => h.id === horarioId) : undefined);
 
   if (!targetHorario) {
     return res.status(400).json({ ok: false, error: "Horario no especificado o inválido" });
   }
-
-  estadoCitas = reservarCita(estadoCitas, nombreUsuario, targetHorario);
-  const creada = estadoCitas[estadoCitas.length - 1];
-  return res.json({ ok: true, cita: creada, citas: estadoCitas });
-});
-
-citasRouter.post("/:id/cancelar", (req: Request, res: Response) => {
-  const citaId = String(req.params.id);
-  estadoCitas = cancelarCita(estadoCitas, citaId);
-  return res.json({ ok: true, mensaje: "Cita cancelada", citas: estadoCitas });
-});
-
-citasRouter.post("/:id/modificar", (req: Request, res: Response) => {
-  const citaId = String(req.params.id);
-  const { horarioId, horario } = req.body || {};
-  let targetHorario = horario;
-  if (!targetHorario && horarioId) {
-    targetHorario = horariosMock.find((h) => h.id === horarioId);
+  if (estaHorarioOcupado(targetHorario, estadoCitas)) {
+    return res.status(409).json({ ok: false, error: "El horario seleccionado ya está ocupado" });
   }
+
+  estadoCitas = reservarCita(estadoCitas, usuario.nombre, targetHorario, {
+    userId: usuario.id,
+    lugarId,
+    localId,
+  });
+  const creada = estadoCitas[estadoCitas.length - 1];
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  return res.status(201).json({ ok: true, cita: creada, citas: citasUsuario });
+});
+
+citasRouter.post("/:id/cancelar", async (req: Request, res: Response) => {
+  const usuario = await resolverUsuarioActual(req);
+  if (!usuario) {
+    return res.status(401).json({ ok: false, error: "No autenticado" });
+  }
+  const citaId = String(req.params.id);
+  const propia = estadoCitas.find((c) => c.id === citaId && c.userId === usuario.id);
+  if (!propia) {
+    return res.status(404).json({ ok: false, error: "Cita no encontrada para este usuario" });
+  }
+
+  estadoCitas = cancelarCita(estadoCitas, citaId, usuario.id);
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  return res.json({ ok: true, mensaje: "Cita cancelada", citas: citasUsuario });
+});
+
+citasRouter.post("/:id/modificar", async (req: Request, res: Response) => {
+  const usuario = await resolverUsuarioActual(req);
+  if (!usuario) {
+    return res.status(401).json({ ok: false, error: "No autenticado" });
+  }
+  const citaId = String(req.params.id);
+  const propia = estadoCitas.find((c) => c.id === citaId && c.userId === usuario.id);
+  if (!propia) {
+    return res.status(404).json({ ok: false, error: "Cita no encontrada para este usuario" });
+  }
+
+  const { horarioId, horario } = req.body || {};
+  const targetHorario =
+    horario || (horarioId ? horariosMock.find((h) => h.id === horarioId) : undefined);
+
   if (!targetHorario) {
     return res.status(400).json({ ok: false, error: "Horario no especificado" });
   }
-  estadoCitas = modificarCita(estadoCitas, citaId, targetHorario);
-  return res.json({ ok: true, mensaje: "Cita modificada", citas: estadoCitas });
+  const otrasCitas = estadoCitas.filter((c) => c.id !== citaId);
+  if (estaHorarioOcupado(targetHorario, otrasCitas)) {
+    return res.status(409).json({ ok: false, error: "El nuevo horario ya está ocupado" });
+  }
+
+  estadoCitas = modificarCita(estadoCitas, citaId, targetHorario, usuario.id);
+  const citasUsuario = consultarCitasPorUserId(estadoCitas, usuario.id, { incluirCanceladas: true });
+  return res.json({ ok: true, mensaje: "Cita modificada", citas: citasUsuario });
 });

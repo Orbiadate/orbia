@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../core/api_cliente.dart';
+import '../citas/citas_controller.dart';
 import 'auth_service.dart';
 
 /// Manejador de estado de sesión global para la aplicación ORBIA.
@@ -41,6 +42,7 @@ class EstadoSesion extends ChangeNotifier {
 
       _cargando = false;
       if (respuesta['ok'] == true) {
+        citasController.limpiarEstado();
         _token = respuesta['token'] as String?;
         ApiCliente.token = _token;
         _usuario = respuesta['usuario'] as Map<String, dynamic>?;
@@ -79,6 +81,7 @@ class EstadoSesion extends ChangeNotifier {
 
       _cargando = false;
       if (respuesta['ok'] == true) {
+        citasController.limpiarEstado();
         _token = respuesta['token'] as String?;
         ApiCliente.token = _token;
         _usuario = respuesta['usuario'] as Map<String, dynamic>?;
@@ -108,6 +111,7 @@ class EstadoSesion extends ChangeNotifier {
     _token = null;
     ApiCliente.token = null;
     _error = null;
+    citasController.limpiarEstado();
     notifyListeners();
   }
 }

@@ -31,6 +31,8 @@ export interface Negocio {
 
 export interface Horario {
   readonly id?: string;
+  readonly lugarId?: string;
+  readonly localId?: string;
   readonly negocioId: string;
   readonly servicioId: string;
   readonly diaSemana?: DiaSemana | string;
@@ -71,7 +73,10 @@ export interface SolicitudEstructurada {
 
 export interface Cita {
   readonly id: string;
+  readonly userId: string;
   readonly usuario: string;
+  readonly lugarId: string;
+  readonly localId: string;
   readonly negocioId: string;
   readonly servicioId: string;
   readonly fecha: string;

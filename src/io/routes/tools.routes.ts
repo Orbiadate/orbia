@@ -8,6 +8,7 @@ import {
   modificarCita,
 } from "../../tools/acciones";
 import { horariosMock, negociosMock } from "../../../data/negocios.mock";
+import { obtenerEstadoCitas } from "./citas.routes";
 import type { SolicitudEstructurada, SolicitudUsuario } from "../../types";
 
 export const toolsRouter = Router();
@@ -46,7 +47,7 @@ toolsRouter.get("/disponibilidad", (req: Request, res: Response) => {
     ? horariosMock.filter((h) => h.negocioId === negocioId)
     : horariosMock;
 
-  const disponibles = filtrarDisponibilidad(pool, negociosMock, solicitud);
+  const disponibles = filtrarDisponibilidad(pool, negociosMock, solicitud, obtenerEstadoCitas());
   const mejor = elegirMejorHorario(disponibles);
   res.json({ ok: true, horarios: disponibles, mejor });
 });

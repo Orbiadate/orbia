@@ -1,4 +1,4 @@
-import type { Horario, Negocio, Servicio, SolicitudEstructurada } from "../types";
+import type { Cita, Horario, Negocio, Servicio, SolicitudEstructurada } from "../types";
 
 /**
  * Determina de forma pura si una hora dada pertenece a una franja horaria.
@@ -12,16 +12,35 @@ function horaEnFranja(hora: string, franja: SolicitudEstructurada["franjaHora"])
 }
 
 /**
- * Filtra horarios disponibles de acuerdo con los criterios del usuario y el catálogo.
+ * Verifica de forma pura si un horario está ocupado por alguna cita activa de cualquier usuario.
+ */
+export function estaHorarioOcupado(
+  horario: Pick<Horario, "negocioId" | "localId" | "fecha" | "hora">,
+  citasActuales: readonly Cita[]
+): boolean {
+  const localObjetivo = horario.localId ?? horario.negocioId;
+  return citasActuales.some(
+    (c) =>
+      c.estado !== "cancelada" &&
+      (c.localId === localObjetivo || c.negocioId === horario.negocioId) &&
+      c.fecha === horario.fecha &&
+      c.hora === horario.hora
+  );
+}
+
+/**
+ * Filtra horarios disponibles considerando las citas activas de todos los usuarios.
  * Función 100% pura: sin mutaciones ni efectos secundarios.
  */
 export function filtrarDisponibilidad(
   horarios: readonly Horario[],
   negocios: readonly Negocio[],
-  solicitud: SolicitudEstructurada
+  solicitud: SolicitudEstructurada,
+  citasActuales: readonly Cita[] = []
 ): Horario[] {
   return horarios.filter((h) => {
     if (!h.disponible) return false;
+    if (estaHorarioOcupado(h, citasActuales)) return false;
 
     const negocio = negocios.find((n) => n.id === h.negocioId);
     const servicio = negocio?.servicios.find((s: Servicio) => s.id === h.servicioId);
