@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'core/temas.dart';
 import 'core/rutas.dart';
+import 'features/auth/estado_sesion.dart';
 
-/// Punto de Entrada Principal de ORBIA (Fase 2: Tema y Navegación Base).
-/// Únicamente arranca la aplicación, aplica el tema centralizado y registra el router.
-void main() {
+/// Punto de Entrada Principal de ORBIA.
+/// Restaura la sesión persistente, aplica el tema centralizado y registra el router.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await estadoSesion.restaurarSesion();
   runApp(const OrbiaApp());
 }
 

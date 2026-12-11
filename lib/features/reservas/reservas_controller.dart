@@ -1,13 +1,22 @@
 import 'package:flutter/foundation.dart';
 
-/// Controlador del dominio reservas (Fase 1: estado base vacío).
+/// Controlador del dominio reservas separado estrictamente por userId.
 class ReservasController extends ChangeNotifier {
-  List<Map<String, dynamic>> _reservas = [];
+  String? _usuarioId;
+  final Map<String, List<Map<String, dynamic>>> _reservasPorUsuario = {};
 
-  List<Map<String, dynamic>> get reservas => _reservas;
+  List<Map<String, dynamic>> get reservas {
+    if (_usuarioId == null) return const [];
+    return List.unmodifiable(_reservasPorUsuario[_usuarioId] ?? const []);
+  }
+
+  void establecerUsuario(String? userId) {
+    _usuarioId = userId;
+    notifyListeners();
+  }
 
   void limpiarEstado() {
-    _reservas = [];
+    _usuarioId = null;
     notifyListeners();
   }
 }

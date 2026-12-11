@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'widgets/shell_scaffold.dart';
+import '../features/auth/estado_sesion.dart';
 import '../features/auth/login.dart';
 import '../features/auth/registro.dart';
 import '../features/auth/cuenta.dart';
@@ -11,7 +12,7 @@ import '../features/lugar/lugar.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Sistema declarativo de rutas de ORBIA (Fase 1: 3 pestañas base Inicio, Mis reservas, Cuenta).
+/// Sistema declarativo de rutas de ORBIA con protección reactiva de sesión (Fase 2).
 class AppRutas {
   AppRutas._();
 
@@ -26,6 +27,16 @@ class AppRutas {
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: inicio,
+    refreshListenable: estadoSesion,
+    redirect: (context, state) {
+      final autenticado = estadoSesion.estaAutenticado;
+      final loc = state.matchedLocation;
+      final esRutaPublica = loc == login || loc == registro;
+
+      if (!autenticado && !esRutaPublica) return login;
+      if (autenticado && esRutaPublica) return inicio;
+      return null;
+    },
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

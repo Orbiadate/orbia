@@ -1,31 +1,40 @@
 import 'package:flutter/foundation.dart';
-import '../../core/api_cliente.dart';
 import '../reservas/reservas_controller.dart';
-import 'auth_service.dart';
+import 'auth_repositorio.dart';
 
-/// Manejador de estado de sesión global para la aplicación ORBIA.
-/// Notifica a la interfaz y a GoRouter ante cualquier cambio de autenticación.
+/// Estado global de sesión de ORBIA desacoplado detrás de AuthRepositorio.
 class EstadoSesion extends ChangeNotifier {
-  final AuthService _servicio;
+  AuthRepositorio _repositorio;
 
-  EstadoSesion({AuthService? servicio}) : _servicio = servicio ?? const AuthService();
+  EstadoSesion({AuthRepositorio? repositorio})
+      : _repositorio = repositorio ?? HttpAuthRepositorio();
 
-  Map<String, dynamic>? _usuario;
-  String? _token;
+  UsuarioAuth? _usuario;
   bool _cargando = false;
   String? _error;
 
-  Map<String, dynamic>? get usuario => _usuario;
-  String? get token => _token;
+  UsuarioAuth? get usuario => _usuario;
   bool get cargando => _cargando;
   String? get error => _error;
   bool get estaAutenticado => _usuario != null;
 
-  String get nombreUsuario => _usuario?['nombre'] as String? ?? 'Invitado';
-  String get correoUsuario => _usuario?['correo'] as String? ?? '';
+  String get usuarioId => _usuario?.id ?? '';
+  String get nombreUsuario => _usuario?.nombre ?? 'Invitado';
+  String get correoUsuario => _usuario?.correo ?? '';
+
+  void configurarRepositorio(AuthRepositorio repositorio) {
+    _repositorio = repositorio;
+  }
 
   void limpiarError() {
+    if (_error == null) return;
     _error = null;
+    notifyListeners();
+  }
+
+  Future<void> restaurarSesion() async {
+    _usuario = await _repositorio.restaurarSesion();
+    reservasController.establecerUsuario(_usuario?.id);
     notifyListeners();
   }
 
@@ -35,27 +44,21 @@ class EstadoSesion extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final respuesta = await _servicio.login(
-        correo: correo,
-        contrasena: contrasena,
-      );
-
+      final res = await _repositorio.iniciarSesion(correo: correo, contrasena: contrasena);
       _cargando = false;
-      if (respuesta['ok'] == true) {
+      if (res.ok && res.usuario != null) {
         reservasController.limpiarEstado();
-        _token = respuesta['token'] as String?;
-        ApiCliente.token = _token;
-        _usuario = respuesta['usuario'] as Map<String, dynamic>?;
+        _usuario = res.usuario;
+        reservasController.establecerUsuario(_usuario!.id);
         notifyListeners();
         return true;
-      } else {
-        _error = respuesta['error']?.toString() ?? 'Error al iniciar sesión';
-        notifyListeners();
-        return false;
       }
-    } catch (e) {
+      _error = res.error ?? 'Correo o contraseña incorrectos';
+      notifyListeners();
+      return false;
+    } catch (_) {
       _cargando = false;
-      _error = 'Error de conexión con el servidor: $e';
+      _error = 'No fue posible conectar con el servidor';
       notifyListeners();
       return false;
     }
@@ -72,50 +75,38 @@ class EstadoSesion extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final respuesta = await _servicio.registro(
+      final res = await _repositorio.registrar(
         nombre: nombre,
         correo: correo,
         contrasena: contrasena,
         confirmacion: confirmacion,
       );
-
       _cargando = false;
-      if (respuesta['ok'] == true) {
+      if (res.ok && res.usuario != null) {
         reservasController.limpiarEstado();
-        _token = respuesta['token'] as String?;
-        ApiCliente.token = _token;
-        _usuario = respuesta['usuario'] as Map<String, dynamic>?;
+        _usuario = res.usuario;
+        reservasController.establecerUsuario(_usuario!.id);
         notifyListeners();
         return true;
-      } else {
-        final err = respuesta['error']?.toString() ?? 'Error al registrar cuenta';
-        final erroresCampos = respuesta['errores'] as Map<String, dynamic>?;
-        if (erroresCampos != null && erroresCampos.isNotEmpty) {
-          _error = erroresCampos.values.first.toString();
-        } else {
-          _error = err;
-        }
-        notifyListeners();
-        return false;
       }
-    } catch (e) {
+      _error = res.error ?? 'No se pudo crear la cuenta';
+      notifyListeners();
+      return false;
+    } catch (_) {
       _cargando = false;
-      _error = 'Error de conexión con el servidor: $e';
+      _error = 'No fue posible conectar con el servidor';
       notifyListeners();
       return false;
     }
   }
 
-  void cerrarSesion() {
+  Future<void> cerrarSesion() async {
     _usuario = null;
-    _token = null;
-    ApiCliente.token = null;
     _error = null;
     reservasController.limpiarEstado();
+    await _repositorio.cerrarSesion();
     notifyListeners();
   }
 }
 
-/// Instancia global de sesión para inyección en enrutador y vistas
 final estadoSesion = EstadoSesion();
-
