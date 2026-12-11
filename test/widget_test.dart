@@ -1,31 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbia/main.dart';
-import 'package:orbia/features/auth/estado_sesion.dart';
-import 'package:orbia/features/citas/citas.dart';
-import 'package:orbia/features/citas/citas_controller.dart';
 
 void main() {
-  testWidgets('Sin sesion, la app muestra la pantalla de Iniciar Sesion', (WidgetTester tester) async {
-    estadoSesion.cerrarSesion();
+  testWidgets('Fase 1: OrbiaApp arranca con navegacion de 3 pestanas (Inicio, Mis reservas, Cuenta)', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const OrbiaApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Iniciar Sesión'), findsWidgets);
-    expect(find.text('Correo Electrónico'), findsOneWidget);
-    expect(find.text('Contraseña'), findsOneWidget);
-    expect(find.text('Ingresar'), findsOneWidget);
-  });
-
-  testWidgets('Cuenta nueva sin citas muestra estado vacio y cerrarSesion limpia estado', (WidgetTester tester) async {
-    citasController.limpiarEstado();
-    await tester.pumpWidget(const MaterialApp(home: CitasView()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Aún no tienes citas'), findsOneWidget);
-    expect(find.text('Cita #1 — Barbería'), findsNothing);
-
-    estadoSesion.cerrarSesion();
-    expect(citasController.citas, isEmpty);
+    expect(find.text('Inicio'), findsOneWidget);
+    expect(find.text('Mis reservas'), findsOneWidget);
+    expect(find.text('Cuenta'), findsOneWidget);
+    expect(find.text('Descubre restaurantes en Colima'), findsOneWidget);
   });
 }

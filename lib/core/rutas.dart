@@ -4,20 +4,19 @@ import 'widgets/shell_scaffold.dart';
 import '../features/auth/login.dart';
 import '../features/auth/registro.dart';
 import '../features/auth/cuenta.dart';
-import '../features/auth/estado_sesion.dart';
 import '../features/servicios/servicios.dart';
-import '../features/citas/citas.dart';
+import '../features/reservas/reservas.dart';
 import '../features/local/local.dart';
 import '../features/lugar/lugar.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Sistema declarativo de rutas de ORBIA con protección de sesión (Fase 3)
+/// Sistema declarativo de rutas de ORBIA (Fase 1: 3 pestañas base Inicio, Mis reservas, Cuenta).
 class AppRutas {
   AppRutas._();
 
-  static const String servicios = '/servicios';
-  static const String citas = '/citas';
+  static const String inicio = '/inicio';
+  static const String reservas = '/reservas';
   static const String cuenta = '/cuenta';
   static const String login = '/login';
   static const String registro = '/registro';
@@ -26,23 +25,7 @@ class AppRutas {
 
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: servicios,
-    refreshListenable: estadoSesion,
-    redirect: (context, state) {
-      final autenticado = estadoSesion.estaAutenticado;
-      final loc = state.matchedLocation;
-      final esRutaPublica = loc == login || loc == registro;
-
-      if (!autenticado && !esRutaPublica) {
-        return login;
-      }
-
-      if (autenticado && esRutaPublica) {
-        return servicios;
-      }
-
-      return null;
-    },
+    initialLocation: inicio,
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -52,8 +35,8 @@ class AppRutas {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: servicios,
-                name: 'servicios',
+                path: inicio,
+                name: 'inicio',
                 builder: (context, state) => const ServiciosView(),
               ),
             ],
@@ -61,9 +44,9 @@ class AppRutas {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: citas,
-                name: 'citas',
-                builder: (context, state) => const CitasView(),
+                path: reservas,
+                name: 'reservas',
+                builder: (context, state) => const ReservasView(),
               ),
             ],
           ),
