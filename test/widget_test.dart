@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orbia/main.dart';
 import 'package:orbia/features/auth/auth_repositorio.dart';
 import 'package:orbia/features/auth/estado_sesion.dart';
+import 'package:orbia/features/lugar/lugar_controller.dart';
 import 'package:orbia/features/reservas/reservas_controller.dart';
 
 class _FakeAuthRepositorio implements AuthRepositorio {
@@ -35,33 +36,28 @@ class _FakeAuthRepositorio implements AuthRepositorio {
 }
 
 void main() {
-  testWidgets('Fase 2 Auth: sin sesion va a login; con sesion abre en Inicio y cuenta nueva sin reservas', (
+  testWidgets('Fase 3 Descubrir: selector de lugar, filtro por categoria, buscador y estado vacio', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
-    final fakeRepo = _FakeAuthRepositorio();
-    estadoSesion.configurarRepositorio(fakeRepo);
-    await estadoSesion.cerrarSesion();
+    estadoSesion.configurarRepositorio(_FakeAuthRepositorio());
+    await estadoSesion.iniciarSesion('ana@colima.app', 'Password123');
 
     await tester.pumpWidget(const OrbiaApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(find.text('Ingresar'), findsOneWidget);
-
-    await estadoSesion.registrar(
-      nombre: 'Nuevo Usuario',
-      correo: 'nuevo@colima.app',
-      contrasena: 'Password123',
-      confirmacion: 'Password123',
-    );
-    await tester.pumpAndSettle();
-
     expect(find.text('ORBIA · Inicio'), findsOneWidget);
     expect(reservasController.reservas, isEmpty);
+    expect(lugarController.lugares.length, greaterThanOrEqualTo(3));
+    expect(find.text('Terraza de San Fernando · Cocina Central'), findsOneWidget);
 
-    await estadoSesion.cerrarSesion();
+    lugarController.seleccionarCategoria('Barbería');
     await tester.pumpAndSettle();
-    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.text('El Filo Barber Club'), findsOneWidget);
+    expect(find.text('Terraza de San Fernando · Cocina Central'), findsNothing);
+
+    lugarController.actualizarBusqueda('NoExisteEsteLocal');
+    await tester.pumpAndSettle();
+    expect(find.text('No hay locales en esta categoría'), findsOneWidget);
   });
 }

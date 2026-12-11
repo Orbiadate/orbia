@@ -1,71 +1,122 @@
 import 'package:flutter/foundation.dart';
-import '../../core/api_cliente.dart';
+import 'lugar_modelos.dart';
+import 'lugar_repositorio.dart';
 
+/// Controlador de descubrimiento (lugar -> categorías -> locales + búsqueda).
 class LugarController extends ChangeNotifier {
-  bool _cargando = false;
-  List<Map<String, dynamic>> _lugares = [];
-  String _lugarSeleccionadoId = 'plaza-central';
-  String? _categoriaSeleccionada;
-  List<String> _categorias = [];
-  List<Map<String, dynamic>> _locales = [];
+  LugaresRepositorio _lugaresRepo;
+  LocalesRepositorio _localesRepo;
 
-  bool get cargando => _cargando;
-  List<Map<String, dynamic>> get lugares => _lugares;
+  LugarController({
+    LugaresRepositorio? lugaresRepo,
+    LocalesRepositorio? localesRepo,
+  })  : _lugaresRepo = lugaresRepo ?? SemillaLugaresRepositorio(),
+        _localesRepo = localesRepo ?? SemillaLocalesRepositorio();
+
+  bool _cargandoLugares = false;
+  bool _cargandoLocales = false;
+  String? _error;
+  List<Lugar> _lugares = [];
+  String _lugarSeleccionadoId = '';
+  List<Local> _localesDelLugar = [];
+  String? _categoriaSeleccionada;
+  String _busqueda = '';
+
+  bool get cargando => _cargandoLugares || _cargandoLocales;
+  bool get cargandoLocales => _cargandoLocales;
+  String? get error => _error;
+  List<Lugar> get lugares => _lugares;
   String get lugarSeleccionadoId => _lugarSeleccionadoId;
   String? get categoriaSeleccionada => _categoriaSeleccionada;
-  List<String> get categorias => _categorias;
-  List<Map<String, dynamic>> get locales => _locales;
+  String get busqueda => _busqueda;
 
-  Map<String, dynamic> get lugarActual => _lugares.firstWhere(
-        (l) => l['id'] == _lugarSeleccionadoId,
-        orElse: () => {'id': _lugarSeleccionadoId, 'nombre': 'Plaza Central', 'subtitulo': ''},
-      );
+  Lugar? get lugarActual {
+    for (final l in _lugares) {
+      if (l.id == _lugarSeleccionadoId) return l;
+    }
+    return _lugares.isNotEmpty ? _lugares.first : null;
+  }
 
-  Future<void> cargarLugares() async {
-    _cargando = true;
+  List<String> get categoriasDisponibles {
+    final cats = <String>[];
+    for (final loc in _localesDelLugar) {
+      if (!cats.contains(loc.categoria.nombre)) cats.add(loc.categoria.nombre);
+    }
+    return cats;
+  }
+
+  List<Local> get localesFiltrados {
+    final q = _busqueda.trim().toLowerCase();
+    return _localesDelLugar.where((loc) {
+      final matchCat = _categoriaSeleccionada == null ||
+          loc.categoria.nombre.toLowerCase() == _categoriaSeleccionada!.toLowerCase();
+      final matchNombre = q.isEmpty || loc.nombre.toLowerCase().contains(q);
+      return matchCat && matchNombre;
+    }).toList();
+  }
+
+  void configurarRepositorios({LugaresRepositorio? lugaresRepo, LocalesRepositorio? localesRepo}) {
+    if (lugaresRepo != null) _lugaresRepo = lugaresRepo;
+    if (localesRepo != null) _localesRepo = localesRepo;
+  }
+
+  Future<void> cargarInicial() async {
+    _cargandoLugares = true;
+    _error = null;
     notifyListeners();
 
-    final res = await ApiCliente.get('/lugares');
-    if (res['ok'] == true && res['lugares'] is List) {
-      _lugares = List<Map<String, dynamic>>.from(res['lugares']);
-      if (_lugares.isNotEmpty && !_lugares.any((l) => l['id'] == _lugarSeleccionadoId)) {
-        _lugarSeleccionadoId = _lugares.first['id'].toString();
+    try {
+      _lugares = await _lugaresRepo.listarLugares();
+      _cargandoLugares = false;
+      if (_lugares.isNotEmpty && !_lugares.any((l) => l.id == _lugarSeleccionadoId)) {
+        _lugarSeleccionadoId = _lugares.first.id;
       }
+      if (_lugarSeleccionadoId.isNotEmpty) {
+        await _cargarLocalesDe(_lugarSeleccionadoId);
+      } else {
+        notifyListeners();
+      }
+    } catch (_) {
+      _cargandoLugares = false;
+      _error = 'No pudimos cargar los lugares disponibles.';
+      notifyListeners();
     }
-    await cargarLugar(_lugarSeleccionadoId);
   }
 
   Future<void> seleccionarLugar(String lugarId) async {
+    if (_lugarSeleccionadoId == lugarId && _localesDelLugar.isNotEmpty) return;
     _lugarSeleccionadoId = lugarId;
     _categoriaSeleccionada = null;
-    await cargarLugar(lugarId);
+    _busqueda = '';
+    await _cargarLocalesDe(lugarId);
   }
 
-  Future<void> seleccionarCategoria(String? categoria) async {
+  void seleccionarCategoria(String? categoria) {
     _categoriaSeleccionada = categoria;
-    await cargarLugar(_lugarSeleccionadoId);
+    notifyListeners();
   }
 
-  Future<void> cargarLugar([String? id]) async {
-    final targetId = id ?? _lugarSeleccionadoId;
-    _cargando = true;
+  void actualizarBusqueda(String texto) {
+    _busqueda = texto;
+    notifyListeners();
+  }
+
+  Future<void> reintentar() => cargarInicial();
+
+  Future<void> _cargarLocalesDe(String lugarId) async {
+    _cargandoLocales = true;
+    _error = null;
     notifyListeners();
 
-    final query = <String, String>{};
-    if (_categoriaSeleccionada != null && _categoriaSeleccionada!.isNotEmpty) {
-      query['categoria'] = _categoriaSeleccionada!;
+    try {
+      _localesDelLugar = await _localesRepo.listarLocalesPorLugar(lugarId);
+      _cargandoLocales = false;
+      notifyListeners();
+    } catch (_) {
+      _cargandoLocales = false;
+      _error = 'No pudimos cargar los locales de este lugar.';
+      notifyListeners();
     }
-    final res = await ApiCliente.get('/lugares/$targetId', query.isEmpty ? null : query);
-    if (res['ok'] == true) {
-      if (res['categorias'] is List) {
-        _categorias = List<String>.from(res['categorias']);
-      }
-      if (res['locales'] is List) {
-        _locales = List<Map<String, dynamic>>.from(res['locales']);
-      }
-    }
-    _cargando = false;
-    notifyListeners();
   }
 }
 

@@ -11,6 +11,7 @@ class OrbiaCampoTexto extends StatelessWidget {
   final bool obscureText;
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
 
   const OrbiaCampoTexto({
     super.key,
@@ -22,6 +23,7 @@ class OrbiaCampoTexto extends StatelessWidget {
     this.obscureText = false,
     this.keyboardType,
     this.validator,
+    this.onChanged,
   });
 
   @override
@@ -31,6 +33,7 @@ class OrbiaCampoTexto extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       validator: validator,
+      onChanged: onChanged,
       decoration: InputDecoration(
         labelText: etiqueta,
         hintText: hint,
