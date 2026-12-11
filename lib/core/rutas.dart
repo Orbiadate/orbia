@@ -88,7 +88,7 @@ class AppRutas {
         path: local,
         name: 'local',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const LocalView(),
+        builder: (context, state) => LocalView(localId: state.uri.queryParameters['id']),
       ),
       GoRoute(
         path: lugar,

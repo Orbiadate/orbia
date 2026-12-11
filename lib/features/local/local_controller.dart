@@ -1,32 +1,42 @@
 import 'package:flutter/foundation.dart';
-import '../../core/api_cliente.dart';
+import '../lugar/lugar_modelos.dart';
+import '../lugar/lugar_repositorio.dart';
 
+/// Controlador de detalle de un local conectado a LocalesRepositorio.
 class LocalController extends ChangeNotifier {
-  bool _cargando = true;
-  Map<String, dynamic> _local = {};
+  LocalesRepositorio _repositorio;
+
+  LocalController({LocalesRepositorio? repositorio})
+      : _repositorio = repositorio ?? SemillaLocalesRepositorio();
+
+  bool _cargando = false;
+  String? _error;
+  Local? _local;
 
   bool get cargando => _cargando;
-  Map<String, dynamic> get local => _local;
+  String? get error => _error;
+  Local? get local => _local;
 
-  Future<void> cargarLocal([String id = 'negocio-1']) async {
+  void configurarRepositorio(LocalesRepositorio repositorio) {
+    _repositorio = repositorio;
+  }
+
+  Future<void> cargarLocal(String id) async {
     _cargando = true;
+    _error = null;
     notifyListeners();
 
-    final res = await ApiCliente.get('/locales/$id');
-    if (res['ok'] == true && res['local'] is Map) {
-      _local = Map<String, dynamic>.from(res['local']);
-    } else {
-      _local = {
-        'id': 'negocio-1',
-        'nombre': 'Barbería Clásica & Spa',
-        'direccion': 'Plaza Central, Local 12',
-        'horario': 'Lun - Sáb: 9:00 AM - 8:00 PM',
-        'telefono': '+52 55 1234 5678',
-        'calificacion': 4.9,
-      };
+    try {
+      _local = await _repositorio.obtenerLocalPorId(id);
+      if (_local == null) {
+        _error = 'No encontramos el local solicitado.';
+      }
+    } catch (_) {
+      _error = 'No pudimos cargar la información del local.';
     }
     _cargando = false;
     notifyListeners();
   }
 }
 
+final localController = LocalController();
