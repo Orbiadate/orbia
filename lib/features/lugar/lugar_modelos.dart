@@ -1,4 +1,4 @@
-// Modelos inmutables del dominio Descubrir (Lugar, Local, Categoria) con fromJson/toJson.
+// Modelos inmutables del dominio Descubrir (Lugar, Local, Categoria, Mesa) con fromJson/toJson.
 
 class Categoria {
   final String id;
@@ -12,6 +12,46 @@ class Categoria {
       );
 
   Map<String, dynamic> toJson() => {'id': id, 'nombre': nombre};
+}
+
+class Mesa {
+  final String id;
+  final String nombre;
+  final int capacidad;
+  final double x;
+  final double y;
+  final String forma;
+  final double tamano;
+
+  const Mesa({
+    required this.id,
+    required this.nombre,
+    this.capacidad = 4,
+    required this.x,
+    required this.y,
+    this.forma = 'cuadrada',
+    this.tamano = 1.0,
+  });
+
+  factory Mesa.fromJson(Map<String, dynamic> json) => Mesa(
+        id: json['id']?.toString() ?? '',
+        nombre: json['nombre']?.toString() ?? '',
+        capacidad: (json['capacidad'] as num?)?.toInt() ?? 4,
+        x: (json['x'] as num?)?.toDouble() ?? 0.5,
+        y: (json['y'] as num?)?.toDouble() ?? 0.5,
+        forma: json['forma']?.toString() ?? 'cuadrada',
+        tamano: (json['tamano'] as num?)?.toDouble() ?? 1.0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nombre': nombre,
+        'capacidad': capacidad,
+        'x': x,
+        'y': y,
+        'forma': forma,
+        'tamano': tamano,
+      };
 }
 
 class Lugar {
@@ -51,7 +91,7 @@ class Local {
   final String horario;
   final String horaApertura;
   final String horaCierre;
-  final List<int> capacidadesMesas;
+  final List<Mesa> croquisMesas;
   final int aforo;
   final int mesas;
 
@@ -64,7 +104,7 @@ class Local {
     required this.horario,
     this.horaApertura = '13:00',
     this.horaCierre = '23:00',
-    this.capacidadesMesas = const [2, 4, 4, 6],
+    required this.croquisMesas,
     required this.aforo,
     required this.mesas,
   });
@@ -77,10 +117,10 @@ class Local {
             id: catRaw?.toString().toLowerCase() ?? 'comida',
             nombre: catRaw?.toString() ?? 'Comida',
           );
-    final capsRaw = json['capacidadesMesas'];
-    final caps = capsRaw is List
-        ? capsRaw.map((e) => (e as num).toInt()).toList()
-        : const [2, 4, 4, 6];
+    final mesasRaw = json['croquisMesas'];
+    final listaMesas = mesasRaw is List
+        ? mesasRaw.map((e) => Mesa.fromJson(Map<String, dynamic>.from(e as Map))).toList()
+        : <Mesa>[];
     return Local(
       id: json['id']?.toString() ?? '',
       lugarId: json['lugarId']?.toString() ?? '',
@@ -90,9 +130,9 @@ class Local {
       horario: json['horario']?.toString() ?? '',
       horaApertura: json['horaApertura']?.toString() ?? '13:00',
       horaCierre: json['horaCierre']?.toString() ?? '23:00',
-      capacidadesMesas: caps,
-      aforo: (json['aforo'] as num?)?.toInt() ?? 0,
-      mesas: (json['mesas'] as num?)?.toInt() ?? 0,
+      croquisMesas: listaMesas,
+      aforo: (json['aforo'] as num?)?.toInt() ?? listaMesas.length * 4,
+      mesas: (json['mesas'] as num?)?.toInt() ?? listaMesas.length,
     );
   }
 
@@ -105,7 +145,7 @@ class Local {
         'horario': horario,
         'horaApertura': horaApertura,
         'horaCierre': horaCierre,
-        'capacidadesMesas': capacidadesMesas,
+        'croquisMesas': croquisMesas.map((m) => m.toJson()).toList(),
         'aforo': aforo,
         'mesas': mesas,
       };

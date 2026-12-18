@@ -1,29 +1,24 @@
+import 'dart:math';
 import '../lugar/lugar_modelos.dart';
 import 'reserva_modelos.dart';
 
-// Funciones 100% puras para disponibilidad de mesas, validaciones y alternativas.
+// Funciones 100% puras para capacidad (4 por mesa), croquis, cercanía y validaciones.
 
-enum EstadoMesa { disponible, ocupada, capacidadInsuficiente }
-
-class MesaDisponibilidad {
-  final String id;
-  final String nombre;
-  final int capacidad;
-  final EstadoMesa estado;
-  final String? motivo;
+class MesaCroquisEstado {
+  final Mesa mesa;
+  final bool ocupada;
   final bool esRecomendada;
 
-  const MesaDisponibilidad({
-    required this.id,
-    required this.nombre,
-    required this.capacidad,
-    required this.estado,
-    this.motivo,
+  const MesaCroquisEstado({
+    required this.mesa,
+    required this.ocupada,
     this.esRecomendada = false,
   });
 
-  bool get estaDisponible => estado == EstadoMesa.disponible;
+  bool get estaLibre => !ocupada;
 }
+
+int mesasNecesarias(int personas) => personas <= 0 ? 1 : (personas + 3) ~/ 4;
 
 int aMinutos(String hhmm) {
   final partes = hhmm.trim().split(':');
@@ -34,11 +29,8 @@ int aMinutos(String hhmm) {
   return h * 60 + m;
 }
 
-String aHHMM(int minutos) {
-  final h = (minutos ~/ 60).toString().padLeft(2, '0');
-  final m = (minutos % 60).toString().padLeft(2, '0');
-  return '$h:$m';
-}
+String aHHMM(int minutos) =>
+    '${(minutos ~/ 60).toString().padLeft(2, '0')}:${(minutos % 60).toString().padLeft(2, '0')}';
 
 bool esFechaPasada(String fecha, String ahoraFecha) => fecha.compareTo(ahoraFecha) < 0;
 
@@ -48,111 +40,117 @@ bool esHoraPasada(String fecha, String hora, String ahoraFecha, String ahoraHora
   return false;
 }
 
-/// Evalúa todas las mesas del local para una fecha, hora y número de personas,
-/// indicando estado (disponible / ocupada / capacidad insuficiente) y mesa recomendada.
-List<MesaDisponibilidad> evaluarMesasParaHorario({
+double distanciaMesas(Mesa a, Mesa b) => sqrt(pow(a.x - b.x, 2) + pow(a.y - b.y, 2));
+
+/// Devuelve el grupo de N mesas libres más cercano entre sí en el croquis.
+List<Mesa> elegirGrupoMasCercano({required List<Mesa> mesasLibres, required int necesarias}) {
+  if (necesarias <= 0 || mesasLibres.length < necesarias) return const [];
+  if (necesarias == 1) return [mesasLibres.first];
+
+  List<Mesa> mejorGrupo = const [];
+  var mejorScore = double.infinity;
+
+  for (final ancla in mesasLibres) {
+    final ordenadas = [...mesasLibres]
+      ..sort((a, b) => distanciaMesas(ancla, a).compareTo(distanciaMesas(ancla, b)));
+    final grupo = ordenadas.take(necesarias).toList();
+    var suma = 0.0;
+    for (var i = 0; i < grupo.length; i++) {
+      for (var j = i + 1; j < grupo.length; j++) {
+        suma += distanciaMesas(grupo[i], grupo[j]);
+      }
+    }
+    if (suma < mejorScore) {
+      mejorScore = suma;
+      mejorGrupo = grupo;
+    }
+  }
+  return mejorGrupo;
+}
+
+/// Evalúa el estado (libre / ocupada) de cada mesa del croquis para fecha y hora.
+List<MesaCroquisEstado> evaluarMesasCroquis({
   required Local local,
-  required int personas,
   required String fecha,
   required String hora,
   required List<Reserva> reservasExistentes,
+  List<String> recomendadasIds = const [],
 }) {
-  final ocupadasIds = reservasExistentes
-      .where((r) => !r.estaCancelada && r.localId == local.id && r.fecha == fecha && r.hora == hora)
-      .map((r) => r.mesaId.isNotEmpty ? r.mesaId : r.mesaAsignada)
-      .toSet();
-
-  String? recomendadaId;
-  int? menorCap;
-  for (var i = 0; i < local.capacidadesMesas.length; i++) {
-    final id = 'mesa-${i + 1}';
-    final nombre = 'Mesa ${i + 1} (${local.capacidadesMesas[i]}p)';
-    final cap = local.capacidadesMesas[i];
-    final ocupada = ocupadasIds.contains(id) || ocupadasIds.contains(nombre);
-    if (!ocupada && cap >= personas && (menorCap == null || cap < menorCap)) {
-      menorCap = cap;
-      recomendadaId = id;
+  final ocupadasIds = <String>{};
+  for (final r in reservasExistentes) {
+    if (!r.estaCancelada && r.localId == local.id && r.fecha == fecha && r.hora == hora) {
+      ocupadasIds.addAll(r.mesaIds);
     }
   }
-
-  return List<MesaDisponibilidad>.generate(local.capacidadesMesas.length, (i) {
-    final id = 'mesa-${i + 1}';
-    final cap = local.capacidadesMesas[i];
-    final nombre = 'Mesa ${i + 1} (${cap}p)';
-    final ocupada = ocupadasIds.contains(id) || ocupadasIds.contains(nombre);
-
-    if (ocupada) {
-      return MesaDisponibilidad(
-        id: id,
-        nombre: nombre,
-        capacidad: cap,
-        estado: EstadoMesa.ocupada,
-        motivo: 'Ocupada',
-      );
-    }
-    if (cap < personas) {
-      return MesaDisponibilidad(
-        id: id,
-        nombre: nombre,
-        capacidad: cap,
-        estado: EstadoMesa.capacidadInsuficiente,
-        motivo: 'Máx. $cap personas',
-      );
-    }
-    return MesaDisponibilidad(
-      id: id,
-      nombre: nombre,
-      capacidad: cap,
-      estado: EstadoMesa.disponible,
-      esRecomendada: id == recomendadaId,
-    );
-  });
+  return local.croquisMesas
+      .map((m) => MesaCroquisEstado(
+            mesa: m,
+            ocupada: ocupadasIds.contains(m.id),
+            esRecomendada: !ocupadasIds.contains(m.id) && recomendadasIds.contains(m.id),
+          ))
+      .toList();
 }
 
-/// Valida datos generales y que la mesa específica siga disponible (evita doble reserva).
-String? validarReservaConMesa({
+/// Determina si todas las mesas seleccionadas forman un grupo contiguo/cercano.
+bool estanMesasJuntas(List<Mesa> seleccionadas) {
+  if (seleccionadas.length <= 1) return true;
+  for (final m in seleccionadas) {
+    var minVecino = double.infinity;
+    for (final otra in seleccionadas) {
+      if (m.id == otra.id) continue;
+      final d = distanciaMesas(m, otra);
+      if (d < minVecino) minVecino = d;
+    }
+    if (minVecino > 0.52) return false;
+  }
+  return true;
+}
+
+({String? error, bool estanJuntas, List<Mesa> grupoSugerido}) validarSeleccionMesas({
+  required Local local,
   required int personas,
   required String fecha,
   required String hora,
-  required String mesaId,
-  required Local local,
+  required List<String> mesaIds,
   required List<Reserva> reservasExistentes,
   required String ahoraFecha,
   required String ahoraHora,
 }) {
-  final maxCap = local.capacidadesMesas.isEmpty
-      ? 1
-      : local.capacidadesMesas.reduce((a, b) => a > b ? a : b);
-
-  if (personas < 1) return 'Debe ser al menos 1 persona.';
-  if (personas > maxCap) return 'Máximo $maxCap personas por mesa en este local.';
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(fecha)) return 'Selecciona una fecha válida.';
-  if (esFechaPasada(fecha, ahoraFecha)) return 'No puedes reservar en una fecha pasada.';
-
+  final necesarias = mesasNecesarias(personas);
+  final maxAforo = local.croquisMesas.length * 4;
+  if (personas < 1) return (error: 'Debe ser al menos 1 persona.', estanJuntas: true, grupoSugerido: const []);
+  if (personas > maxAforo) return (error: 'Máximo $maxAforo personas en este local.', estanJuntas: true, grupoSugerido: const []);
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(fecha) || esFechaPasada(fecha, ahoraFecha)) {
+    return (error: 'Selecciona una fecha válida no pasada.', estanJuntas: true, grupoSugerido: const []);
+  }
   final minHora = aMinutos(hora);
   if (minHora < 0 || minHora < aMinutos(local.horaApertura) || minHora >= aMinutos(local.horaCierre)) {
-    return 'El horario debe estar entre ${local.horaApertura} y ${local.horaCierre}.';
+    return (error: 'Horario fuera de atención (${local.horaApertura}-${local.horaCierre}).', estanJuntas: true, grupoSugerido: const []);
   }
   if (esHoraPasada(fecha, hora, ahoraFecha, ahoraHora)) {
-    return 'Esa hora ya pasó para el día de hoy.';
+    return (error: 'Esa hora ya pasó para hoy.', estanJuntas: true, grupoSugerido: const []);
   }
 
-  final mesas = evaluarMesasParaHorario(
-    local: local,
-    personas: personas,
-    fecha: fecha,
-    hora: hora,
-    reservasExistentes: reservasExistentes,
-  );
-  final elegida = mesas.where((m) => m.id == mesaId).firstOrNull;
-  if (elegida == null) return 'La mesa seleccionada no existe en este local.';
-  if (!elegida.estaDisponible) {
-    return 'La ${elegida.nombre} no está disponible (${elegida.motivo ?? 'ocupada'}).';
+  final estados = evaluarMesasCroquis(local: local, fecha: fecha, hora: hora, reservasExistentes: reservasExistentes);
+  final libres = estados.where((e) => e.estaLibre).map((e) => e.mesa).toList();
+  final sugerido = elegirGrupoMasCercano(mesasLibres: libres, necesarias: necesarias);
+
+  if (mesaIds.length != necesarias) {
+    return (error: 'Elige $necesarias mesa(s) para $personas personas.', estanJuntas: true, grupoSugerido: sugerido);
   }
-  return null;
+  final elegidas = <Mesa>[];
+  for (final id in mesaIds.toSet()) {
+    final est = estados.where((e) => e.mesa.id == id).firstOrNull;
+    if (est == null) return (error: 'Mesa inválida.', estanJuntas: true, grupoSugerido: sugerido);
+    if (est.ocupada) return (error: '${est.mesa.nombre} ya está ocupada.', estanJuntas: true, grupoSugerido: sugerido);
+    elegidas.add(est.mesa);
+  }
+  if (elegidas.length != necesarias) {
+    return (error: 'Elige $necesarias mesas distintas.', estanJuntas: true, grupoSugerido: sugerido);
+  }
+  return (error: null, estanJuntas: estanMesasJuntas(elegidas), grupoSugerido: sugerido);
 }
 
-/// Calcula todas las horas disponibles (intervalos de 60 min) para un local, fecha y personas.
 List<String> calcularHorasDisponibles({
   required String fecha,
   required int personas,
@@ -162,34 +160,24 @@ List<String> calcularHorasDisponibles({
   required String ahoraHora,
 }) {
   if (esFechaPasada(fecha, ahoraFecha) || personas < 1) return const [];
+  final necesarias = mesasNecesarias(personas);
   final apertura = aMinutos(local.horaApertura);
   final cierre = aMinutos(local.horaCierre);
-  if (apertura < 0 || cierre <= apertura) return const [];
-
   final disponibles = <String>[];
   for (var min = apertura; min < cierre; min += 60) {
     final hora = aHHMM(min);
     if (esHoraPasada(fecha, hora, ahoraFecha, ahoraHora)) continue;
-    final mesas = evaluarMesasParaHorario(
-      local: local,
-      personas: personas,
-      fecha: fecha,
-      hora: hora,
-      reservasExistentes: reservasExistentes,
-    );
-    if (mesas.any((m) => m.estaDisponible)) disponibles.add(hora);
+    final libres = evaluarMesasCroquis(
+      local: local, fecha: fecha, hora: hora, reservasExistentes: reservasExistentes,
+    ).where((e) => e.estaLibre).length;
+    if (libres >= necesarias) disponibles.add(hora);
   }
   return disponibles;
 }
 
-/// Devuelve hasta 3 horas alternativas más cercanas cuando no hay mesas disponibles.
-List<String> sugerirAlternativasCercanas({
-  required String horaDeseada,
-  required List<String> horasDisponibles,
-}) {
-  final objetivo = aMinutos(horaDeseada);
-  if (objetivo < 0 || horasDisponibles.isEmpty) return const [];
-  final ordenadas = [...horasDisponibles]
-    ..sort((a, b) => (aMinutos(a) - objetivo).abs().compareTo((aMinutos(b) - objetivo).abs()));
-  return ordenadas.take(3).toList();
+List<String> sugerirAlternativasCercanas({required String horaDeseada, required List<String> horasDisponibles}) {
+  final obj = aMinutos(horaDeseada);
+  if (obj < 0 || horasDisponibles.isEmpty) return const [];
+  final ord = [...horasDisponibles]..sort((a, b) => (aMinutos(a) - obj).abs().compareTo((aMinutos(b) - obj).abs()));
+  return ord.take(3).toList();
 }

@@ -71,12 +71,8 @@ class ReservasController extends ChangeNotifier {
     final ahoraHora = '${ref.hour.toString().padLeft(2, '0')}:${ref.minute.toString().padLeft(2, '0')}';
     final existentes = await _repositorio.listarPorLocalYFecha(local.id, fecha);
     final disponibles = calcularHorasDisponibles(
-      fecha: fecha,
-      personas: personas,
-      local: local,
-      reservasExistentes: existentes,
-      ahoraFecha: ahoraFecha,
-      ahoraHora: ahoraHora,
+      fecha: fecha, personas: personas, local: local,
+      reservasExistentes: existentes, ahoraFecha: ahoraFecha, ahoraHora: ahoraHora,
     );
     return (disponibles: disponibles, existentes: existentes);
   }
@@ -87,7 +83,7 @@ class ReservasController extends ChangeNotifier {
     required int personas,
     required String fecha,
     required String hora,
-    required String mesaId,
+    required List<String> mesaIds,
     DateTime? ahora,
   }) async {
     final uid = _usuarioId;
@@ -99,36 +95,22 @@ class ReservasController extends ChangeNotifier {
     final ahoraHora = '${ref.hour.toString().padLeft(2, '0')}:${ref.minute.toString().padLeft(2, '0')}';
 
     final existentes = await _repositorio.listarPorLocalYFecha(local.id, fecha);
-    final msgError = validarReservaConMesa(
-      personas: personas,
-      fecha: fecha,
-      hora: hora,
-      mesaId: mesaId,
-      local: local,
-      reservasExistentes: existentes,
-      ahoraFecha: ahoraFecha,
-      ahoraHora: ahoraHora,
+    final validacion = validarSeleccionMesas(
+      local: local, personas: personas, fecha: fecha, hora: hora,
+      mesaIds: mesaIds, reservasExistentes: existentes, ahoraFecha: ahoraFecha, ahoraHora: ahoraHora,
     );
-    if (msgError != null) {
+    if (validacion.error != null) {
       final disponibles = calcularHorasDisponibles(
-        fecha: fecha,
-        personas: personas,
-        local: local,
-        reservasExistentes: existentes,
-        ahoraFecha: ahoraFecha,
-        ahoraHora: ahoraHora,
+        fecha: fecha, personas: personas, local: local,
+        reservasExistentes: existentes, ahoraFecha: ahoraFecha, ahoraHora: ahoraHora,
       );
       final alts = sugerirAlternativasCercanas(horaDeseada: hora, horasDisponibles: disponibles);
-      return (ok: false, error: msgError, alternativas: alts, reserva: null);
+      return (ok: false, error: validacion.error, alternativas: alts, reserva: null);
     }
 
-    final mesaNombre = evaluarMesasParaHorario(
-      local: local,
-      personas: personas,
-      fecha: fecha,
-      hora: hora,
-      reservasExistentes: existentes,
-    ).firstWhere((m) => m.id == mesaId).nombre;
+    final nombres = mesaIds
+        .map((id) => local.croquisMesas.firstWhere((m) => m.id == id).nombre)
+        .toList();
 
     final nueva = Reserva(
       id: 'res-${ref.microsecondsSinceEpoch}',
@@ -140,8 +122,8 @@ class ReservasController extends ChangeNotifier {
       personas: personas,
       fecha: fecha,
       hora: hora,
-      mesaId: mesaId,
-      mesaAsignada: mesaNombre,
+      mesaIds: List<String>.unmodifiable(mesaIds),
+      mesaAsignada: nombres.join(', '),
       estado: 'confirmada',
     );
     await _repositorio.crearReserva(nueva);

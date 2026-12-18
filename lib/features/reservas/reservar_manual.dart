@@ -12,10 +12,10 @@ import 'confirmacion_reserva.dart';
 import 'disponibilidad_pura.dart';
 import 'reserva_modelos.dart';
 import 'reservas_controller.dart';
+import 'widgets/croquis_mesas_widget.dart';
 import 'widgets/horarios_selector_widget.dart';
-import 'widgets/mesas_selector_widget.dart';
 
-/// Flujo manual de reservación: personas, fecha, hora y elección de mesa.
+/// Flujo manual de reservación: personas, fecha, hora y selección en croquis.
 class ReservarManualView extends StatefulWidget {
   final String? localId;
   const ReservarManualView({super.key, this.localId});
@@ -28,11 +28,13 @@ class _ReservarManualViewState extends State<ReservarManualView> {
   int _personas = 2;
   late DateTime _fechaObj;
   String? _horaSeleccionada;
-  String? _mesaSeleccionadaId;
+  List<String> _mesasSeleccionadas = [];
   List<String> _horasDisponibles = [];
   List<String> _alternativas = [];
   List<Reserva> _existentes = [];
-  List<MesaDisponibilidad> _mesasEvaluadas = [];
+  List<MesaCroquisEstado> _croquis = [];
+  List<Mesa> _sugeridas = [];
+  bool _estanJuntas = true;
   String? _errorValidacion;
   bool _cargandoHoras = true;
 
@@ -52,14 +54,28 @@ class _ReservarManualViewState extends State<ReservarManualView> {
     await _actualizarHorarios();
   }
 
-  void _recalcularMesas(Local local) {
-    if (_horaSeleccionada == null) { _mesasEvaluadas = []; _mesaSeleccionadaId = null; return; }
-    _mesasEvaluadas = evaluarMesasParaHorario(
-      local: local, personas: _personas, fecha: _fechaIso, hora: _horaSeleccionada!, reservasExistentes: _existentes,
+  void _recalcularCroquis(Local local) {
+    if (_horaSeleccionada == null) { _croquis = []; _mesasSeleccionadas = []; _sugeridas = []; return; }
+    final necesarias = mesasNecesarias(_personas);
+    final base = evaluarMesasCroquis(local: local, fecha: _fechaIso, hora: _horaSeleccionada!, reservasExistentes: _existentes);
+    final libres = base.where((e) => e.estaLibre).map((e) => e.mesa).toList();
+    _sugeridas = elegirGrupoMasCercano(mesasLibres: libres, necesarias: necesarias);
+    _croquis = evaluarMesasCroquis(
+      local: local, fecha: _fechaIso, hora: _horaSeleccionada!,
+      reservasExistentes: _existentes, recomendadasIds: _sugeridas.map((m) => m.id).toList(),
     );
-    final rec = _mesasEvaluadas.where((m) => m.esRecomendada && m.estaDisponible).firstOrNull;
-    final actualValida = _mesasEvaluadas.any((m) => m.id == _mesaSeleccionadaId && m.estaDisponible);
-    if (!actualValida) _mesaSeleccionadaId = rec?.id ?? _mesasEvaluadas.where((m) => m.estaDisponible).firstOrNull?.id;
+    _mesasSeleccionadas = _mesasSeleccionadas
+        .where((id) => _croquis.any((e) => e.mesa.id == id && e.estaLibre))
+        .take(necesarias)
+        .toList();
+    _evaluarCercania(local);
+  }
+
+  void _evaluarCercania(Local local) {
+    final elegidas = _mesasSeleccionadas
+        .map((id) => local.croquisMesas.firstWhere((m) => m.id == id))
+        .toList();
+    _estanJuntas = elegidas.length < mesasNecesarias(_personas) || estanMesasJuntas(elegidas);
   }
 
   Future<void> _actualizarHorarios() async {
@@ -73,12 +89,12 @@ class _ReservarManualViewState extends State<ReservarManualView> {
       _existentes = res.existentes;
       if (_horaSeleccionada != null && !_horasDisponibles.contains(_horaSeleccionada)) {
         _alternativas = sugerirAlternativasCercanas(horaDeseada: _horaSeleccionada!, horasDisponibles: _horasDisponibles);
-        _errorValidacion = 'No hay mesas disponibles a las $_horaSeleccionada para $_personas personas.';
+        _errorValidacion = 'No alcanzan las mesas libres a las $_horaSeleccionada para $_personas personas.';
         _horaSeleccionada = null;
       } else if (_horaSeleccionada == null && _horasDisponibles.isNotEmpty) {
         _horaSeleccionada = _horasDisponibles.first;
       }
-      _recalcularMesas(local);
+      _recalcularCroquis(local);
       _cargandoHoras = false;
     });
   }
@@ -95,15 +111,23 @@ class _ReservarManualViewState extends State<ReservarManualView> {
     if (elegida != null) { setState(() => _fechaObj = elegida); await _actualizarHorarios(); }
   }
 
+  void _toggleMesa(Local local, String mesaId) {
+    final necesarias = mesasNecesarias(_personas);
+    setState(() {
+      if (_mesasSeleccionadas.contains(mesaId)) {
+        _mesasSeleccionadas.remove(mesaId);
+      } else if (_mesasSeleccionadas.length < necesarias) {
+        _mesasSeleccionadas.add(mesaId);
+      }
+      _evaluarCercania(local);
+    });
+  }
+
   void _irAConfirmacion(Local local) {
-    final mesa = _mesasEvaluadas.where((m) => m.id == _mesaSeleccionadaId && m.estaDisponible).firstOrNull;
-    if (_horaSeleccionada == null || mesa == null) {
-      setState(() => _errorValidacion = 'Elige una hora y una mesa disponible para continuar.');
-      return;
-    }
+    final nombres = _mesasSeleccionadas.map((id) => local.croquisMesas.firstWhere((m) => m.id == id).nombre).toList();
     context.push('/confirmar-reserva', extra: DatosConfirmacionReserva(
       local: local, lugarNombre: _nombreLugar(local.lugarId), personas: _personas,
-      fecha: _fechaIso, hora: _horaSeleccionada!, mesaId: mesa.id, mesaNombre: mesa.nombre,
+      fecha: _fechaIso, hora: _horaSeleccionada!, mesaIds: List.from(_mesasSeleccionadas), mesaNombre: nombres.join(', '),
     ));
   }
 
@@ -120,8 +144,11 @@ class _ReservarManualViewState extends State<ReservarManualView> {
           if (local == null) {
             return Padding(padding: const EdgeInsets.all(AppTemas.espaciadoMd), child: OrbiaEstadoVacio(icono: Icons.error_outline, titulo: 'Local no disponible', descripcion: localController.error ?? 'Error', accion: OrbiaBoton(texto: 'Reintentar', onPressed: _cargar)));
           }
-          final maxCap = local.capacidadesMesas.reduce((a, b) => a > b ? a : b);
+          final maxCap = local.croquisMesas.length * 4;
+          final necesarias = mesasNecesarias(_personas);
           final horasTotales = [for (var m = aMinutos(local.horaApertura); m < aMinutos(local.horaCierre); m += 60) aHHMM(m)];
+          final completo = _horaSeleccionada != null && _mesasSeleccionadas.length == necesarias;
+
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -131,7 +158,7 @@ class _ReservarManualViewState extends State<ReservarManualView> {
                   OrbiaTarjeta(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(local.nombre, style: tema.textTheme.titleMedium), Text('${_nombreLugar(local.lugarId)} · ${local.horario}', style: tema.textTheme.bodyMedium)])),
                   const SizedBox(height: AppTemas.espaciadoMd),
                   OrbiaTarjeta(child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('Personas (máx. $maxCap)', style: tema.textTheme.titleSmall),
+                    Text('Personas ($necesarias mesa${necesarias > 1 ? 's' : ''})', style: tema.textTheme.titleSmall),
                     Row(children: [
                       IconButton(onPressed: _personas > 1 ? () { setState(() => _personas--); _actualizarHorarios(); } : null, icon: const Icon(Icons.remove_circle_outline)),
                       Text('$_personas', style: tema.textTheme.titleMedium),
@@ -148,17 +175,22 @@ class _ReservarManualViewState extends State<ReservarManualView> {
                     horasTotales: horasTotales, horasDisponibles: _horasDisponibles, alternativas: _alternativas,
                     horaSeleccionada: _horaSeleccionada, errorValidacion: _errorValidacion,
                     onTapHora: (h, libre) => setState(() {
-                      if (libre) { _horaSeleccionada = h; _errorValidacion = null; _alternativas = []; _recalcularMesas(local); }
-                      else { _horaSeleccionada = null; _mesasEvaluadas = []; _mesaSeleccionadaId = null; _errorValidacion = 'No hay lugar disponible a las $h.'; _alternativas = sugerirAlternativasCercanas(horaDeseada: h, horasDisponibles: _horasDisponibles); }
+                      if (libre) { _horaSeleccionada = h; _errorValidacion = null; _alternativas = []; _recalcularCroquis(local); }
+                      else { _horaSeleccionada = null; _croquis = []; _mesasSeleccionadas = []; _errorValidacion = 'No alcanzan las mesas a las $h.'; _alternativas = sugerirAlternativasCercanas(horaDeseada: h, horasDisponibles: _horasDisponibles); }
                     }),
-                    onTapAlternativa: (alt) => setState(() { _horaSeleccionada = alt; _errorValidacion = null; _alternativas = []; _recalcularMesas(local); }),
+                    onTapAlternativa: (alt) => setState(() { _horaSeleccionada = alt; _errorValidacion = null; _alternativas = []; _recalcularCroquis(local); }),
                   ),
-                  if (_mesasEvaluadas.isNotEmpty) ...[
+                  if (_croquis.isNotEmpty) ...[
                     const SizedBox(height: AppTemas.espaciadoMd),
-                    MesasSelectorWidget(mesas: _mesasEvaluadas, mesaSeleccionadaId: _mesaSeleccionadaId, onSeleccionar: (m) => setState(() => _mesaSeleccionadaId = m.id)),
+                    CroquisMesasWidget(
+                      mesas: _croquis, seleccionadasIds: _mesasSeleccionadas, necesarias: necesarias, estanJuntas: _estanJuntas,
+                      onToggleMesa: (id) => _toggleMesa(local, id),
+                      onElegirPorMi: () => setState(() { _mesasSeleccionadas = _sugeridas.map((m) => m.id).toList(); _evaluarCercania(local); }),
+                      onUsarSugeridas: () => setState(() { _mesasSeleccionadas = _sugeridas.map((m) => m.id).toList(); _evaluarCercania(local); }),
+                    ),
                   ],
                   const SizedBox(height: AppTemas.espaciadoLg),
-                  OrbiaBoton(texto: 'Continuar', icono: Icons.arrow_forward, onPressed: () => _irAConfirmacion(local)),
+                  OrbiaBoton(texto: 'Continuar', icono: Icons.arrow_forward, onPressed: completo ? () => _irAConfirmacion(local) : null),
                 ],
               ),
             ),

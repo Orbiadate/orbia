@@ -12,7 +12,7 @@ class DatosConfirmacionReserva {
   final int personas;
   final String fecha;
   final String hora;
-  final String mesaId;
+  final List<String> mesaIds;
   final String mesaNombre;
 
   const DatosConfirmacionReserva({
@@ -21,12 +21,12 @@ class DatosConfirmacionReserva {
     required this.personas,
     required this.fecha,
     required this.hora,
-    required this.mesaId,
+    required this.mesaIds,
     required this.mesaNombre,
   });
 }
 
-/// Pantalla de confirmación con resumen completo (incluyendo mesa elegida).
+/// Pantalla de confirmación con resumen completo (incluyendo todas las mesas elegidas).
 class ConfirmacionReservaView extends StatefulWidget {
   final DatosConfirmacionReserva datos;
   const ConfirmacionReservaView({super.key, required this.datos});
@@ -50,7 +50,7 @@ class _ConfirmacionReservaViewState extends State<ConfirmacionReservaView> {
       personas: widget.datos.personas,
       fecha: widget.datos.fecha,
       hora: widget.datos.hora,
-      mesaId: widget.datos.mesaId,
+      mesaIds: widget.datos.mesaIds,
     );
     if (!mounted) return;
     setState(() => _guardando = false);
@@ -82,11 +82,11 @@ class _ConfirmacionReservaViewState extends State<ConfirmacionReservaView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Resumen de tu mesa', style: tema.textTheme.titleLarge),
+                    Text('Resumen de tu reserva', style: tema.textTheme.titleLarge),
                     const SizedBox(height: AppTemas.espaciadoMd),
                     _fila(tema, Icons.place_outlined, 'Lugar', d.lugarNombre),
                     _fila(tema, Icons.storefront_outlined, 'Local', d.local.nombre),
-                    _fila(tema, Icons.table_restaurant_outlined, 'Mesa', d.mesaNombre),
+                    _fila(tema, Icons.table_restaurant_outlined, 'Mesas', d.mesaNombre),
                     _fila(tema, Icons.group_outlined, 'Personas', '${d.personas} personas'),
                     _fila(tema, Icons.calendar_today_outlined, 'Fecha', d.fecha),
                     _fila(tema, Icons.schedule, 'Hora', '${d.hora} hrs'),
