@@ -99,7 +99,7 @@ class _LocalViewState extends State<LocalView> {
                   OrbiaBoton(
                     texto: 'Reservar',
                     icono: Icons.calendar_month,
-                    onPressed: () => context.go('/reservas'),
+                    onPressed: () => context.push('/reservar?localId=${local.id}'),
                   ),
                 ],
               ),

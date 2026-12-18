@@ -21,23 +21,14 @@ export interface LocalMock {
   lugarId: string;
   categoria: "Barbería" | "Belleza" | "Comida" | "Salud" | "Servicios";
   estado?: string;
-  badge?: string;
   servicios?: ServicioMock[];
   barberos?: BarberoMock[];
-}
-
-export interface PlanoCasillaMock {
-  numero: string;
-  activo?: boolean;
-  localId?: string;
 }
 
 export interface LugarMock {
   id: string;
   nombre: string;
   subtitulo: string;
-  planoTitulo?: string;
-  planoCasillas?: PlanoCasillaMock[];
   localesIds: string[];
 }
 

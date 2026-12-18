@@ -49,6 +49,9 @@ class Local {
   final Categoria categoria;
   final String descripcion;
   final String horario;
+  final String horaApertura;
+  final String horaCierre;
+  final List<int> capacidadesMesas;
   final int aforo;
   final int mesas;
 
@@ -59,6 +62,9 @@ class Local {
     required this.categoria,
     required this.descripcion,
     required this.horario,
+    this.horaApertura = '13:00',
+    this.horaCierre = '23:00',
+    this.capacidadesMesas = const [2, 4, 4, 6],
     required this.aforo,
     required this.mesas,
   });
@@ -71,6 +77,10 @@ class Local {
             id: catRaw?.toString().toLowerCase() ?? 'comida',
             nombre: catRaw?.toString() ?? 'Comida',
           );
+    final capsRaw = json['capacidadesMesas'];
+    final caps = capsRaw is List
+        ? capsRaw.map((e) => (e as num).toInt()).toList()
+        : const [2, 4, 4, 6];
     return Local(
       id: json['id']?.toString() ?? '',
       lugarId: json['lugarId']?.toString() ?? '',
@@ -78,6 +88,9 @@ class Local {
       categoria: categoria,
       descripcion: json['descripcion']?.toString() ?? '',
       horario: json['horario']?.toString() ?? '',
+      horaApertura: json['horaApertura']?.toString() ?? '13:00',
+      horaCierre: json['horaCierre']?.toString() ?? '23:00',
+      capacidadesMesas: caps,
       aforo: (json['aforo'] as num?)?.toInt() ?? 0,
       mesas: (json['mesas'] as num?)?.toInt() ?? 0,
     );
@@ -90,6 +103,9 @@ class Local {
         'categoria': categoria.toJson(),
         'descripcion': descripcion,
         'horario': horario,
+        'horaApertura': horaApertura,
+        'horaCierre': horaCierre,
+        'capacidadesMesas': capacidadesMesas,
         'aforo': aforo,
         'mesas': mesas,
       };

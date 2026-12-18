@@ -7,6 +7,8 @@ import '../features/auth/registro.dart';
 import '../features/auth/cuenta.dart';
 import '../features/servicios/servicios.dart';
 import '../features/reservas/reservas.dart';
+import '../features/reservas/reservar_manual.dart';
+import '../features/reservas/confirmacion_reserva.dart';
 import '../features/local/local.dart';
 import '../features/lugar/lugar.dart';
 
@@ -18,6 +20,8 @@ class AppRutas {
 
   static const String inicio = '/inicio';
   static const String reservas = '/reservas';
+  static const String reservar = '/reservar';
+  static const String confirmarReserva = '/confirmar-reserva';
   static const String cuenta = '/cuenta';
   static const String login = '/login';
   static const String registro = '/registro';
@@ -95,6 +99,18 @@ class AppRutas {
         name: 'lugar',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const LugarView(),
+      ),
+      GoRoute(
+        path: reservar,
+        name: 'reservar',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ReservarManualView(localId: state.uri.queryParameters['localId']),
+      ),
+      GoRoute(
+        path: confirmarReserva,
+        name: 'confirmarReserva',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ConfirmacionReservaView(datos: state.extra as DatosConfirmacionReserva),
       ),
     ],
   );
