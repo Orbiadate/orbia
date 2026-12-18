@@ -42,7 +42,7 @@ class _ReservarManualViewState extends State<ReservarManualView> {
   void initState() {
     super.initState();
     _fechaObj = DateTime.now().add(const Duration(days: 1));
-    _cargar();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
   }
 
   String get _fechaIso =>

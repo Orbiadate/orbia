@@ -20,7 +20,9 @@ class _LocalViewState extends State<LocalView> {
   @override
   void initState() {
     super.initState();
-    localController.cargarLocal(widget.localId ?? 'loc-tsf-1');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      localController.cargarLocal(widget.localId ?? 'loc-tsf-1');
+    });
   }
 
   @override

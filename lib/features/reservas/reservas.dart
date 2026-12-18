@@ -19,7 +19,9 @@ class _ReservasViewState extends State<ReservasView> {
   @override
   void initState() {
     super.initState();
-    reservasController.cargarReservas();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      reservasController.cargarReservas();
+    });
   }
 
   Future<void> _confirmarCancelacion(String reservaId) async {
