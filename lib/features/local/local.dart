@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/rutas.dart';
 import '../../core/temas.dart';
 import '../../core/widgets/orbia_boton.dart';
 import '../../core/widgets/orbia_estado_vacio.dart';
@@ -103,13 +104,15 @@ class _LocalViewState extends State<LocalView> {
                     icono: Icons.calendar_month,
                     onPressed: () => context.push('/reservar?localId=${local.id}'),
                   ),
-                  const SizedBox(height: AppTemas.espaciadoSm),
-                  OrbiaBoton(
-                    texto: 'Reservar con IA',
-                    icono: Icons.auto_awesome,
-                    variante: OrbiaBotonVariante.secundario,
-                    onPressed: () => context.push('/chat'),
-                  ),
+                  if (chatIaActivo) ...[
+                    const SizedBox(height: AppTemas.espaciadoSm),
+                    OrbiaBoton(
+                      texto: 'Reservar con IA',
+                      icono: Icons.auto_awesome,
+                      variante: OrbiaBotonVariante.secundario,
+                      onPressed: () => context.push('/chat'),
+                    ),
+                  ],
                 ],
               ),
             ),

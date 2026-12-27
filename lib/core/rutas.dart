@@ -13,6 +13,9 @@ import '../features/local/local.dart';
 import '../features/lugar/lugar.dart';
 import '../features/chat/chat_view.dart';
 
+/// Bandera única para habilitar/ocultar el acceso al chat de IA.
+const bool chatIaActivo = false;
+
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Sistema declarativo de rutas de ORBIA con protección reactiva de sesión (Fase 2).
@@ -41,6 +44,7 @@ class AppRutas {
 
       if (!autenticado && !esRutaPublica) return login;
       if (autenticado && esRutaPublica) return inicio;
+      if (!chatIaActivo && loc == chat) return inicio;
       return null;
     },
     routes: [
