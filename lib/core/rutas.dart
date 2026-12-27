@@ -11,6 +11,7 @@ import '../features/reservas/reservar_manual.dart';
 import '../features/reservas/confirmacion_reserva.dart';
 import '../features/local/local.dart';
 import '../features/lugar/lugar.dart';
+import '../features/chat/chat_view.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -27,6 +28,7 @@ class AppRutas {
   static const String registro = '/registro';
   static const String local = '/local';
   static const String lugar = '/lugar';
+  static const String chat = '/chat';
 
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -104,7 +106,21 @@ class AppRutas {
         path: reservar,
         name: 'reservar',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => ReservarManualView(localId: state.uri.queryParameters['localId']),
+        builder: (context, state) {
+          final q = state.uri.queryParameters;
+          return ReservarManualView(
+            localId: q['localId'],
+            personasInicial: int.tryParse(q['personas'] ?? ''),
+            fechaInicial: q['fecha'],
+            horaInicial: q['hora'],
+          );
+        },
+      ),
+      GoRoute(
+        path: chat,
+        name: 'chat',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ChatView(),
       ),
       GoRoute(
         path: confirmarReserva,

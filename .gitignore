@@ -23,6 +23,7 @@ data/*.db-*
 *.db-wal
 *.db-shm
 data/usuarios.json
+data/tokens_ia.log
 
 # Flutter & Dart
 .dart_tool/

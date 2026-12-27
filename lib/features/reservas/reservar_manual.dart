@@ -17,8 +17,9 @@ import 'widgets/horarios_selector_widget.dart';
 
 /// Flujo manual de reservación: personas, fecha, hora y selección en croquis.
 class ReservarManualView extends StatefulWidget {
-  final String? localId;
-  const ReservarManualView({super.key, this.localId});
+  final String? localId, fechaInicial, horaInicial;
+  final int? personasInicial;
+  const ReservarManualView({super.key, this.localId, this.personasInicial, this.fechaInicial, this.horaInicial});
 
   @override
   State<ReservarManualView> createState() => _ReservarManualViewState();
@@ -41,7 +42,9 @@ class _ReservarManualViewState extends State<ReservarManualView> {
   @override
   void initState() {
     super.initState();
-    _fechaObj = DateTime.now().add(const Duration(days: 1));
+    _personas = (widget.personasInicial != null && widget.personasInicial! > 0) ? widget.personasInicial! : 2;
+    _fechaObj = DateTime.tryParse(widget.fechaInicial ?? '') ?? DateTime.now().add(const Duration(days: 1));
+    _horaSeleccionada = widget.horaInicial;
     WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
   }
 
@@ -52,6 +55,9 @@ class _ReservarManualViewState extends State<ReservarManualView> {
     await localController.cargarLocal(widget.localId ?? 'loc-tsf-1');
     if (lugarController.lugares.isEmpty) await lugarController.cargarInicial();
     await _actualizarHorarios();
+    if (mounted && _horaSeleccionada != null && _horasDisponibles.contains(_horaSeleccionada) && localController.local != null) {
+      setState(() => _recalcularCroquis(localController.local!));
+    }
   }
 
   void _recalcularCroquis(Local local) {
@@ -104,21 +110,15 @@ class _ReservarManualViewState extends State<ReservarManualView> {
 
   Future<void> _elegirFecha() async {
     final hoy = DateTime.now();
-    final elegida = await showDatePicker(
-      context: context, initialDate: _fechaObj,
-      firstDate: DateTime(hoy.year, hoy.month, hoy.day), lastDate: hoy.add(const Duration(days: 60)),
-    );
+    final elegida = await showDatePicker(context: context, initialDate: _fechaObj, firstDate: DateTime(hoy.year, hoy.month, hoy.day), lastDate: hoy.add(const Duration(days: 60)));
     if (elegida != null) { setState(() => _fechaObj = elegida); await _actualizarHorarios(); }
   }
 
   void _toggleMesa(Local local, String mesaId) {
     final necesarias = mesasNecesarias(_personas);
     setState(() {
-      if (_mesasSeleccionadas.contains(mesaId)) {
-        _mesasSeleccionadas.remove(mesaId);
-      } else if (_mesasSeleccionadas.length < necesarias) {
-        _mesasSeleccionadas.add(mesaId);
-      }
+      if (_mesasSeleccionadas.contains(mesaId)) { _mesasSeleccionadas.remove(mesaId); }
+      else if (_mesasSeleccionadas.length < necesarias) { _mesasSeleccionadas.add(mesaId); }
       _evaluarCercania(local);
     });
   }
@@ -141,9 +141,7 @@ class _ReservarManualViewState extends State<ReservarManualView> {
         builder: (context, _) {
           if (localController.cargando) return const Padding(padding: EdgeInsets.all(AppTemas.espaciadoMd), child: OrbiaTarjetaSkeleton());
           final local = localController.local;
-          if (local == null) {
-            return Padding(padding: const EdgeInsets.all(AppTemas.espaciadoMd), child: OrbiaEstadoVacio(icono: Icons.error_outline, titulo: 'Local no disponible', descripcion: localController.error ?? 'Error', accion: OrbiaBoton(texto: 'Reintentar', onPressed: _cargar)));
-          }
+          if (local == null) return Padding(padding: const EdgeInsets.all(AppTemas.espaciadoMd), child: OrbiaEstadoVacio(icono: Icons.error_outline, titulo: 'Local no disponible', descripcion: localController.error ?? 'Error', accion: OrbiaBoton(texto: 'Reintentar', onPressed: _cargar)));
           final maxCap = local.croquisMesas.length * 4;
           final necesarias = mesasNecesarias(_personas);
           final horasTotales = [for (var m = aMinutos(local.horaApertura); m < aMinutos(local.horaCierre); m += 60) aHHMM(m)];
@@ -156,7 +154,7 @@ class _ReservarManualViewState extends State<ReservarManualView> {
                 padding: const EdgeInsets.all(AppTemas.espaciadoMd),
                 children: [
                   OrbiaTarjeta(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(local.nombre, style: tema.textTheme.titleMedium), Text('${_nombreLugar(local.lugarId)} · ${local.horario}', style: tema.textTheme.bodyMedium)])),
-                  const SizedBox(height: AppTemas.espaciadoMd),
+                  const SizedBox(height: AppTemas.espaciadoSm),
                   OrbiaTarjeta(child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text('Personas ($necesarias mesa${necesarias > 1 ? 's' : ''})', style: tema.textTheme.titleSmall),
                     Row(children: [
@@ -172,8 +170,7 @@ class _ReservarManualViewState extends State<ReservarManualView> {
                   const SizedBox(height: AppTemas.espaciadoSm),
                   if (_cargandoHoras) const OrbiaTarjetaSkeleton()
                   else HorariosSelectorWidget(
-                    horasTotales: horasTotales, horasDisponibles: _horasDisponibles, alternativas: _alternativas,
-                    horaSeleccionada: _horaSeleccionada, errorValidacion: _errorValidacion,
+                    horasTotales: horasTotales, horasDisponibles: _horasDisponibles, alternativas: _alternativas, horaSeleccionada: _horaSeleccionada, errorValidacion: _errorValidacion,
                     onTapHora: (h, libre) => setState(() {
                       if (libre) { _horaSeleccionada = h; _errorValidacion = null; _alternativas = []; _recalcularCroquis(local); }
                       else { _horaSeleccionada = null; _croquis = []; _mesasSeleccionadas = []; _errorValidacion = 'No alcanzan las mesas a las $h.'; _alternativas = sugerirAlternativasCercanas(horaDeseada: h, horasDisponibles: _horasDisponibles); }

@@ -99,9 +99,16 @@ class _LocalViewState extends State<LocalView> {
                   ),
                   const SizedBox(height: AppTemas.espaciadoLg),
                   OrbiaBoton(
-                    texto: 'Reservar',
+                    texto: 'Reservar manualmente',
                     icono: Icons.calendar_month,
                     onPressed: () => context.push('/reservar?localId=${local.id}'),
+                  ),
+                  const SizedBox(height: AppTemas.espaciadoSm),
+                  OrbiaBoton(
+                    texto: 'Reservar con IA',
+                    icono: Icons.auto_awesome,
+                    variante: OrbiaBotonVariante.secundario,
+                    onPressed: () => context.push('/chat'),
                   ),
                 ],
               ),
