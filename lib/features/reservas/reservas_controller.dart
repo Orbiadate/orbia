@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../lugar/lugar_modelos.dart';
 import 'disponibilidad_pura.dart';
 import 'reserva_modelos.dart';
+import 'reservas_pura.dart';
 import 'reservas_repositorio.dart';
 
 /// Controlador del dominio reservas separado estrictamente por userId.
@@ -16,6 +17,7 @@ class ReservasController extends ChangeNotifier {
   String? _error;
   List<Reserva> _reservas = [];
 
+  String? get usuarioId => _usuarioId;
   bool get cargando => _cargando;
   String? get error => _error;
   List<Reserva> get reservas => _usuarioId == null ? const [] : List.unmodifiable(_reservas);
@@ -131,11 +133,22 @@ class ReservasController extends ChangeNotifier {
     return (ok: true, error: null, alternativas: const <String>[], reserva: nueva);
   }
 
-  Future<void> cancelarReserva(String reservaId) async {
+  Future<({bool ok, String? error})> cancelarReserva(String reservaId, {DateTime? ahora}) async {
     final uid = _usuarioId;
-    if (uid == null) return;
+    if (uid == null) return (ok: false, error: 'Inicia sesión para cancelar.');
+    final idx = _reservas.indexWhere((r) => r.id == reservaId);
+    if (idx < 0) return (ok: false, error: 'No puedes cancelar una reserva que no te pertenece.');
+    final mc = ahoraMexicoCity(ahora);
+    final err = validarPuedeCancelar(
+      reserva: _reservas[idx],
+      userId: uid,
+      ahoraFecha: mc.fecha,
+      ahoraHora: mc.hora,
+    );
+    if (err != null) return (ok: false, error: err);
     await _repositorio.cancelarReserva(reservaId, uid);
     await cargarReservas();
+    return (ok: true, error: null);
   }
 }
 

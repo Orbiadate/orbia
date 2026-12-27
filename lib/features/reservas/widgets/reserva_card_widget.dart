@@ -4,12 +4,20 @@ import '../../../core/widgets/orbia_boton.dart';
 import '../../../core/widgets/orbia_tarjeta.dart';
 import '../reserva_modelos.dart';
 
-/// Tarjeta de una reserva del usuario con botón de cancelar.
+/// Tarjeta de una reserva del usuario con acceso al detalle y cancelación condicional.
 class ReservaCardWidget extends StatelessWidget {
   final Reserva reserva;
+  final bool puedeCancelar;
+  final VoidCallback onVerDetalle;
   final VoidCallback onCancelar;
 
-  const ReservaCardWidget({super.key, required this.reserva, required this.onCancelar});
+  const ReservaCardWidget({
+    super.key,
+    required this.reserva,
+    required this.puedeCancelar,
+    required this.onVerDetalle,
+    required this.onCancelar,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +25,7 @@ class ReservaCardWidget extends StatelessWidget {
     final cancelada = reserva.estaCancelada;
 
     return OrbiaTarjeta(
+      onTap: onVerDetalle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -45,7 +54,7 @@ class ReservaCardWidget extends StatelessWidget {
             '${reserva.personas} personas · ${reserva.fecha} a las ${reserva.hora} hrs',
             style: tema.textTheme.bodyMedium,
           ),
-          if (!cancelada) ...[
+          if (puedeCancelar) ...[
             const SizedBox(height: AppTemas.espaciadoSm),
             OrbiaBoton(
               texto: 'Cancelar reserva',
