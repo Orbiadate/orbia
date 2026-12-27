@@ -98,6 +98,7 @@ toolsRouter.post("/chat-reserva", async (req: Request, res: Response) => {
     borrador: resultado.validacion.borrador,
     faltantes: resultado.validacion.faltantes,
     ambiguedad: resultado.validacion.ambiguedad ?? null,
+    opcionesLocal: resultado.validacion.opcionesLocal ?? [],
     pregunta: resultado.validacion.pregunta,
     listoParaCroquis: resultado.validacion.listoParaCroquis,
     tokensUsados: resultado.tokensUsados,

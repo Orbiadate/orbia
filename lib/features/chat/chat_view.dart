@@ -130,6 +130,18 @@ class _ChatViewState extends State<ChatView> {
                               ...chatController.mensajes.map((m) => ChatBurbujaWidget(mensaje: m)),
                               if (chatController.cargando)
                                 Text('ORBIA está escribiendo...', style: tema.textTheme.bodyMedium),
+                              if (chatController.opcionesLocal.isNotEmpty)
+                                Wrap(
+                                  spacing: AppTemas.espaciadoSm,
+                                  runSpacing: AppTemas.espaciadoSm,
+                                  children: chatController.opcionesLocal
+                                      .map((op) => OrbiaChip(etiqueta: op.nombre, onSelected: (_) => _enviar(op.nombre)))
+                                      .toList(),
+                                ),
+                              if (chatController.mostrarManualSugerido) ...[
+                                const SizedBox(height: AppTemas.espaciadoSm),
+                                OrbiaBoton(texto: 'Reservar manualmente', variante: OrbiaBotonVariante.secundario, onPressed: _irAManual),
+                              ],
                               if (chatController.opcionesHora.isNotEmpty)
                                 Wrap(
                                   spacing: AppTemas.espaciadoSm,

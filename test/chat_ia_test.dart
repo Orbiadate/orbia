@@ -164,4 +164,33 @@ void main() {
     expect(find.text('Reservar manualmente'), findsOneWidget);
     expect(find.textContaining('Reserva tu mesa con IA'), findsOneWidget);
   });
+
+  test('Fase 5 bucle: conversación de 3 turnos conserva datos, muestra opcionesLocal y no repite pregunta', () async {
+    final ctrl = ChatController(
+      repo: _FakeChatIARepo((_, prev) => RespuestaChatIA(
+            ok: true,
+            borrador: BorradorReservaIA(
+              lugarId: 'terraza-san-fernando',
+              personas: prev.personas ?? 6,
+              fecha: prev.fecha ?? '2027-06-15',
+              hora: prev.hora ?? '20:00',
+            ),
+            pregunta: '¿En qué local de Terraza de San Fernando prefieres reservar?',
+            opcionesLocal: const [
+              OpcionLocalIA(id: 'loc-tsf-1', nombre: 'Terraza de San Fernando · Cocina Central'),
+              OpcionLocalIA(id: 'loc-tsf-2', nombre: 'Café Jardín San Fernando'),
+            ],
+          )),
+      localesRepo: _FakeLocalesRepo(localPrueba),
+    );
+    await ctrl.enviarMensaje('Mesa para 6 mañana a las 8pm en la Terraza');
+    expect(ctrl.opcionesLocal.length, 2);
+    expect(ctrl.mostrarManualSugerido, false);
+    await ctrl.enviarMensaje('la terraza');
+    expect(ctrl.mostrarManualSugerido, true);
+    expect(ctrl.mensajes.last.texto, contains('reserva manual'));
+    await ctrl.enviarMensaje('terraza sanfernando');
+    expect(ctrl.borrador.personas, 6);
+    expect(ctrl.borrador.hora, '20:00');
+  });
 }

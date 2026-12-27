@@ -176,12 +176,9 @@ test("HTTP /api/tools/chat-reserva: exige JWT, ignora userId del body y aplica l
   });
   const { token } = (await resReg.json()) as { token: string };
 
-  // Fallo del proveedor NO descuenta del límite diario
   configurarProveedorIA({ async completar() { throw new Error("Error HTTP 404"); } });
   const resFallo = await fetch(`${baseUrl}/api/tools/chat-reserva`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ mensaje: "hola" }),
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ mensaje: "hola" }),
   });
   assert.equal(resFallo.status, 502);
   const bodyFallo = (await resFallo.json()) as { error: string; mensajesRestantes: number };
@@ -189,20 +186,14 @@ test("HTTP /api/tools/chat-reserva: exige JWT, ignora userId del body y aplica l
   assert.equal(bodyFallo.mensajesRestantes, 20);
 
   configurarProveedorIA({ async completar() { return { texto: JSON.stringify({ personas: 4 }), tokensUsados: 50 }; } });
-
-  // 20 mensajes permitidos, el 21 retorna 429
   for (let i = 0; i < 20; i++) {
     const r = await fetch(`${baseUrl}/api/tools/chat-reserva`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ mensaje: "mesa para 4" }),
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ mensaje: "mesa para 4" }),
     });
     assert.equal(r.status, 200);
   }
   const res21 = await fetch(`${baseUrl}/api/tools/chat-reserva`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ mensaje: "mensaje 21" }),
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ mensaje: "mensaje 21" }),
   });
   assert.equal(res21.status, 429);
 });

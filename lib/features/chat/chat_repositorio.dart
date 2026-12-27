@@ -43,11 +43,18 @@ class HttpChatIARepositorio implements ChatIARepositorio {
         final opciones = (ambig is Map && ambig['opciones'] is List)
             ? (ambig['opciones'] as List).map((e) => e.toString()).toList()
             : const <String>[];
+        final rawLocs = data['opcionesLocal'] as List? ?? const [];
+        final opcionesLocal = rawLocs
+            .whereType<Map>()
+            .map((m) => OpcionLocalIA(id: m['id']?.toString() ?? '', nombre: m['nombre']?.toString() ?? ''))
+            .where((o) => o.id.isNotEmpty && o.nombre.isNotEmpty)
+            .toList();
         return RespuestaChatIA(
           ok: true,
           borrador: BorradorReservaIA.fromJson(Map<String, dynamic>.from(data['borrador'] as Map? ?? {})),
           pregunta: data['pregunta']?.toString(),
           opcionesHora: opciones,
+          opcionesLocal: opcionesLocal,
           listoParaCroquis: data['listoParaCroquis'] == true,
           tokensUsados: (data['tokensUsados'] as num?)?.toInt() ?? 0,
           mensajesRestantes: (data['mensajesRestantes'] as num?)?.toInt(),

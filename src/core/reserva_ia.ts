@@ -1,4 +1,5 @@
 // Lógica pura de validación, sanitización y preguntas de la reserva con IA (sin I/O).
+import { resolverCoincidenciaLugarYLocal } from "./coincidencia_ia";
 
 export interface CatalogoLocalMinimo {
   readonly id: string;
@@ -36,6 +37,7 @@ export interface ResultadoValidacionIA {
   readonly borrador: BorradorReservaIA;
   readonly faltantes: readonly string[];
   readonly ambiguedad?: { readonly campo: "hora"; readonly opciones: readonly string[]; readonly pregunta: string };
+  readonly opcionesLocal?: readonly { readonly id: string; readonly nombre: string }[];
   readonly pregunta: string | null;
   readonly listoParaCroquis: boolean;
 }
@@ -101,10 +103,26 @@ export function validarBorradorIA(params: {
   const { cruda, previo, mensajeUsuario, lugares, locales, ahoraFecha, ahoraHora } = params;
 
   const candLugar = typeof cruda.lugarId === "string" ? cruda.lugarId.trim() : previo.lugarId;
-  const lugarValido = lugares.find((l) => l.id === candLugar)?.id;
+  let lugarValido = lugares.find((l) => l.id === candLugar)?.id;
 
   const candLocal = typeof cruda.localId === "string" ? cruda.localId.trim() : previo.localId;
-  const localObj = locales.find((l) => l.id === candLocal && (!lugarValido || l.lugarId === lugarValido));
+  let localObj = locales.find((l) => l.id === candLocal && (!lugarValido || l.lugarId === lugarValido));
+  let opcionesLocal: { readonly id: string; readonly nombre: string }[] = [];
+
+  if (!localObj) {
+    const resLoc = resolverCoincidenciaLugarYLocal({
+      mensaje: mensajeUsuario,
+      lugarActualId: lugarValido,
+      lugares,
+      locales,
+    });
+    if (resLoc.lugarId) lugarValido = resLoc.lugarId;
+    if (resLoc.localId) {
+      localObj = locales.find((l) => l.id === resLoc.localId);
+    } else if (resLoc.opcionesLocal.length > 0) {
+      opcionesLocal = resLoc.opcionesLocal.map((l) => ({ id: l.id, nombre: l.nombre }));
+    }
+  }
   const localValido = localObj?.id;
   const lugarFinal = localObj?.lugarId ?? lugarValido;
 
@@ -137,44 +155,29 @@ export function validarBorradorIA(params: {
   }
 
   const borrador: BorradorReservaIA = {
-    ...(lugarFinal ? { lugarId: lugarFinal } : {}),
-    ...(localValido ? { localId: localValido } : {}),
-    ...(personasValido ? { personas: personasValido } : {}),
-    ...(fechaValida ? { fecha: fechaValida } : {}),
+    ...(lugarFinal ? { lugarId: lugarFinal } : {}), ...(localValido ? { localId: localValido } : {}),
+    ...(personasValido ? { personas: personasValido } : {}), ...(fechaValida ? { fecha: fechaValida } : {}),
     ...(horaValida ? { hora: horaValida } : {}),
   };
-
-  const faltantes: string[] = [];
-  if (!borrador.lugarId) faltantes.push("lugar");
-  if (!borrador.localId) faltantes.push("local");
-  if (!borrador.personas) faltantes.push("personas");
-  if (!borrador.fecha) faltantes.push("fecha");
-  if (!borrador.hora) faltantes.push("hora");
-
+  const faltantes = [
+    ...(!borrador.lugarId ? ["lugar"] : []), ...(!borrador.localId ? ["local"] : []),
+    ...(!borrador.personas ? ["personas"] : []), ...(!borrador.fecha ? ["fecha"] : []), ...(!borrador.hora ? ["hora"] : []),
+  ];
   if (opcionesAmbiguas) {
-    return {
-      borrador,
-      faltantes,
-      ambiguedad: {
-        campo: "hora",
-        opciones: opcionesAmbiguas,
-        pregunta: `¿Te refieres a ${opcionesAmbiguas.join(" o ")} hrs?`,
-      },
-      pregunta: `¿Te refieres a ${opcionesAmbiguas.join(" o ")} hrs?`,
-      listoParaCroquis: false,
-    };
+    const p = `¿Te refieres a ${opcionesAmbiguas.join(" o ")} hrs?`;
+    return { borrador, faltantes, ambiguedad: { campo: "hora", opciones: opcionesAmbiguas, pregunta: p }, pregunta: p, listoParaCroquis: false };
   }
-
+  const lugarNombre = lugares.find((l) => l.id === borrador.lugarId)?.nombre;
   const preguntas: Record<string, string> = {
     lugar: "¿En qué lugar te gustaría reservar (Terraza de San Fernando, Apple o Plaza Zentralia)?",
-    local: "¿En qué restaurante o local prefieres reservar?",
+    local: lugarNombre ? `¿En qué local de ${lugarNombre} prefieres reservar?` : "¿En qué restaurante o local prefieres reservar?",
     personas: "¿Para cuántas personas será la mesa?",
     fecha: "¿Para qué fecha futura deseas reservar?",
-    hora: localObj
-      ? `¿A qué hora te gustaría (${localObj.horaApertura} a ${localObj.horaCierre})?`
-      : "¿A qué hora deseas tu reserva?",
+    hora: localObj ? `¿A qué hora te gustaría (${localObj.horaApertura} a ${localObj.horaCierre})?` : "¿A qué hora deseas tu reserva?",
   };
-
-  const pregunta = faltantes.length > 0 ? preguntas[faltantes[0]] : null;
-  return { borrador, faltantes, pregunta, listoParaCroquis: faltantes.length === 0 };
+  return {
+    borrador, faltantes,
+    ...(opcionesLocal.length > 0 && faltantes[0] === "local" ? { opcionesLocal } : {}),
+    pregunta: faltantes.length > 0 ? preguntas[faltantes[0]] : null, listoParaCroquis: faltantes.length === 0,
+  };
 }

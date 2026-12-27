@@ -34,11 +34,18 @@ class MensajeChat {
   const MensajeChat({required this.texto, required this.esUsuario, this.esError = false});
 }
 
+class OpcionLocalIA {
+  final String id;
+  final String nombre;
+  const OpcionLocalIA({required this.id, required this.nombre});
+}
+
 class RespuestaChatIA {
   final bool ok;
   final BorradorReservaIA borrador;
   final String? pregunta;
   final List<String> opcionesHora;
+  final List<OpcionLocalIA> opcionesLocal;
   final bool listoParaCroquis;
   final int tokensUsados;
   final int? mensajesRestantes;
@@ -49,6 +56,7 @@ class RespuestaChatIA {
     this.borrador = const BorradorReservaIA(),
     this.pregunta,
     this.opcionesHora = const [],
+    this.opcionesLocal = const [],
     this.listoParaCroquis = false,
     this.tokensUsados = 0,
     this.mensajesRestantes,

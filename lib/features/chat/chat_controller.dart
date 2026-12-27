@@ -23,7 +23,10 @@ class ChatController extends ChangeNotifier {
   int? _mensajesRestantes;
   int _tokensConversacion = 0;
   List<String> _opcionesHora = [];
+  List<OpcionLocalIA> _opcionesLocal = [];
   List<String> _horasAlternativas = [];
+  String? _ultimaPregunta;
+  bool _mostrarManualSugerido = false;
   Local? _localListo;
   List<MesaCroquisEstado> _croquis = [];
   List<String> _mesasSeleccionadas = [];
@@ -38,7 +41,9 @@ class ChatController extends ChangeNotifier {
   int? get mensajesRestantes => _mensajesRestantes;
   int get tokensConversacion => _tokensConversacion;
   List<String> get opcionesHora => _opcionesHora;
+  List<OpcionLocalIA> get opcionesLocal => _opcionesLocal;
   List<String> get horasAlternativas => _horasAlternativas;
+  bool get mostrarManualSugerido => _mostrarManualSugerido;
   Local? get localListo => _localListo;
   List<MesaCroquisEstado> get croquis => _croquis;
   List<String> get mesasSeleccionadas => _mesasSeleccionadas;
@@ -57,7 +62,10 @@ class ChatController extends ChangeNotifier {
     _error = null;
     _ultimoMensajeFallido = null;
     _opcionesHora = [];
+    _opcionesLocal = [];
     _horasAlternativas = [];
+    _ultimaPregunta = null;
+    _mostrarManualSugerido = false;
     _localListo = null;
     _croquis = [];
     _mesasSeleccionadas = [];
@@ -79,6 +87,7 @@ class ChatController extends ChangeNotifier {
     _error = null;
     _ultimoMensajeFallido = limpio;
     _opcionesHora = [];
+    _opcionesLocal = [];
     _horasAlternativas = [];
     _croquis = [];
     notifyListeners();
@@ -99,11 +108,21 @@ class ChatController extends ChangeNotifier {
     _borrador = res.borrador;
     _tokensConversacion += res.tokensUsados;
     _opcionesHora = res.opcionesHora;
+    _opcionesLocal = res.opcionesLocal;
 
     if (res.listoParaCroquis && _borrador.localId != null) {
+      _ultimaPregunta = null;
+      _mostrarManualSugerido = false;
       await _prepararCroquisDesdeCore();
     } else {
-      _mensajes.add(MensajeChat(texto: res.pregunta ?? '¿Qué más deseas ajustar?', esUsuario: false));
+      final preg = res.pregunta ?? '¿Qué más deseas ajustar?';
+      final repetida = _ultimaPregunta != null && _ultimaPregunta == preg;
+      _mostrarManualSugerido = repetida;
+      _ultimaPregunta = preg;
+      final textoBot = repetida
+          ? 'Elige una de las opciones de abajo o continúa con la reserva manual.'
+          : preg;
+      _mensajes.add(MensajeChat(texto: textoBot, esUsuario: false));
       notifyListeners();
     }
   }
