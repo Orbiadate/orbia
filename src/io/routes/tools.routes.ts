@@ -77,10 +77,6 @@ toolsRouter.post("/chat-reserva", async (req: Request, res: Response) => {
   const mensaje = typeof req.body?.mensaje === "string" ? req.body.mensaje.trim() : "";
   if (!mensaje) return res.status(400).json({ ok: false, error: "Escribe un mensaje para el asistente." });
 
-  conteoPorUsuario.set(usuario.id, usadosUser + 1);
-  conteoPorIp.set(ip, usadosIp + 1);
-  conteoGlobal++;
-
   const resultado = await interpretarReservaConIA({
     mensaje,
     borradorPrevio: typeof req.body?.borrador === "object" && req.body.borrador ? req.body.borrador : {},
@@ -89,10 +85,14 @@ toolsRouter.post("/chat-reserva", async (req: Request, res: Response) => {
     conversacionId: typeof req.body?.conversacionId === "string" ? req.body.conversacionId : `conv-${usuario.id}`,
   });
 
-  const restantes = LIMITE_USUARIO_DIA - (usadosUser + 1);
   if (!resultado.ok) {
-    return res.status(502).json({ ok: false, error: resultado.error, mensajesRestantes: restantes });
+    return res.status(502).json({ ok: false, error: resultado.error, mensajesRestantes: LIMITE_USUARIO_DIA - usadosUser });
   }
+
+  conteoPorUsuario.set(usuario.id, usadosUser + 1);
+  conteoPorIp.set(ip, usadosIp + 1);
+  conteoGlobal++;
+  const restantes = LIMITE_USUARIO_DIA - (usadosUser + 1);
   return res.json({
     ok: true,
     borrador: resultado.validacion.borrador,

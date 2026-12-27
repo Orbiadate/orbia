@@ -32,7 +32,7 @@ class GeminiProveedorIA implements ProveedorIA {
   async completar(systemPrompt: string, userPrompt: string, timeoutMs: number): Promise<{ texto: string; tokensUsados: number }> {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error("GEMINI_API_KEY no configurada");
-    const modelo = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+    const modelo = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -43,7 +43,10 @@ class GeminiProveedorIA implements ProveedorIA {
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) throw new Error(`Error HTTP ${res.status} del proveedor IA`);
+    if (!res.ok) {
+      const detalle = await res.text().catch(() => "");
+      throw new Error(`Error HTTP ${res.status} (${modelo}): ${detalle.slice(0, 200)}`);
+    }
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
       usageMetadata?: { totalTokenCount?: number };
@@ -122,7 +125,8 @@ Si falta un dato o es ambiguo (ej. "a las 8" sin am/pm), deja null o marca horaA
     });
     return { ok: true, validacion, tokensUsados };
   } catch (err) {
-    return { ok: false, error: (err as Error).message || "La IA tardó demasiado o no respondió." };
+    console.error("[IA] Error del proveedor:", (err as Error).message);
+    return { ok: false, error: "El asistente no está disponible, puedes reservar manualmente" };
   }
 }
 

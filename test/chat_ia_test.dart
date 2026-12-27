@@ -153,6 +153,8 @@ void main() {
     await ctrl.enviarMensaje('Hola');
     expect(ctrl.error, contains('tardó'));
     expect(ctrl.mensajes.last.esError, true);
+    await ctrl.reintentarUltimo();
+    expect(ctrl.mensajes.where((m) => m.esError).length, 1);
   });
 
   testWidgets('Fase 5 UI: ChatView muestra bienvenida y botón visible de Reservar manualmente', (tester) async {

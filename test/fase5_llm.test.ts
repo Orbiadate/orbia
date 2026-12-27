@@ -147,6 +147,7 @@ test("llm.ts con Gemini simulado: frase completa, dato faltante, JSON inválido,
     mensaje: "hola", borradorPrevio: {}, lugares: LUGARES, locales: LOCALES, conversacionId: "c", proveedor: mockFalla,
   });
   assert.equal(rFalla.ok, false);
+  if (!rFalla.ok) assert.equal(rFalla.error, "El asistente no está disponible, puedes reservar manualmente");
 });
 
 test("HTTP /api/tools/chat-reserva: exige JWT, ignora userId del body y aplica límite de 20 por usuario", async () => {
@@ -174,6 +175,20 @@ test("HTTP /api/tools/chat-reserva: exige JWT, ignora userId del body y aplica l
     }),
   });
   const { token } = (await resReg.json()) as { token: string };
+
+  // Fallo del proveedor NO descuenta del límite diario
+  configurarProveedorIA({ async completar() { throw new Error("Error HTTP 404"); } });
+  const resFallo = await fetch(`${baseUrl}/api/tools/chat-reserva`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ mensaje: "hola" }),
+  });
+  assert.equal(resFallo.status, 502);
+  const bodyFallo = (await resFallo.json()) as { error: string; mensajesRestantes: number };
+  assert.equal(bodyFallo.error, "El asistente no está disponible, puedes reservar manualmente");
+  assert.equal(bodyFallo.mensajesRestantes, 20);
+
+  configurarProveedorIA({ async completar() { return { texto: JSON.stringify({ personas: 4 }), tokensUsados: 50 }; } });
 
   // 20 mensajes permitidos, el 21 retorna 429
   for (let i = 0; i < 20; i++) {

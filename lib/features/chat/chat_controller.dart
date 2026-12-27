@@ -69,7 +69,11 @@ class ChatController extends ChangeNotifier {
   Future<void> enviarMensaje(String texto, {bool esReintento = false}) async {
     final limpio = texto.trim();
     if (limpio.isEmpty || _cargando) return;
-    if (!esReintento) _mensajes.add(MensajeChat(texto: limpio, esUsuario: true));
+    if (esReintento && _mensajes.isNotEmpty && _mensajes.last.esError) {
+      _mensajes.removeLast();
+    } else if (!esReintento) {
+      _mensajes.add(MensajeChat(texto: limpio, esUsuario: true));
+    }
 
     _cargando = true;
     _error = null;
@@ -84,8 +88,10 @@ class ChatController extends ChangeNotifier {
     _mensajesRestantes = res.mensajesRestantes ?? _mensajesRestantes;
 
     if (!res.ok) {
-      _error = res.error ?? 'Error del asistente.';
-      _mensajes.add(MensajeChat(texto: _error!, esUsuario: false, esError: true));
+      _error = res.error ?? 'El asistente no está disponible, puedes reservar manualmente';
+      if (_mensajes.isEmpty || !_mensajes.last.esError) {
+        _mensajes.add(MensajeChat(texto: _error!, esUsuario: false, esError: true));
+      }
       notifyListeners();
       return;
     }
